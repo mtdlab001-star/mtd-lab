@@ -93,3 +93,15 @@ tr:hover td{background:var(--app-hover)}
 .themeCheck{color:#4ce49b;font-weight:900}
 @media(max-width:760px){.themePicker{right:12px;left:auto;bottom:max(12px,env(safe-area-inset-bottom))}.themePickerButton{min-height:40px}.themeMenu{right:0;left:auto;bottom:49px}}
 @media(prefers-reduced-motion:reduce){.themePickerButton{transition:none}}
+
+/* Keep the two global assistance controls together. */
+[class*="ai-help-widget_widget"]{right:auto!important;left:116px!important;bottom:max(18px,env(safe-area-inset-bottom))!important;align-items:flex-start!important;transform:none!important}
+@media(max-width:760px){
+  .themePicker{right:auto;left:12px;bottom:max(12px,env(safe-area-inset-bottom))}
+  .themeMenu{right:auto;left:0}
+  [class*="ai-help-widget_widget"]{right:auto!important;left:106px!important;bottom:max(12px,env(safe-area-inset-bottom))!important;align-items:flex-start!important;transform:none!important}
+  [class*="ai-help-widget_launcher"]{width:auto!important;height:auto!important;min-height:40px!important;padding:7px 13px 7px 8px!important;border-radius:999px!important;justify-content:flex-start!important;gap:8px!important}
+  [class*="ai-help-widget_launcher"] span{width:30px!important;height:30px!important;font-size:17px!important}
+  [class*="ai-help-widget_launcher"] b{display:block!important;font-size:13px!important}
+  [class*="ai-help-widget_panel"]{transform:none!important}
+}
