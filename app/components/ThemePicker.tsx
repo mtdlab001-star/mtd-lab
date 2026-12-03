@@ -9,7 +9,6 @@ const themes = [
   { id: 'midnight', label: 'Midnight', colour: '#071128' },
   { id: 'ocean', label: 'Ocean', colour: '#073149' },
   { id: 'forest', label: 'Forest', colour: '#103629' },
-  { id: 'plum', label: 'Plum', colour: '#351342' },
 ] as const
 
 type ThemeId = (typeof themes)[number]['id']
