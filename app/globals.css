@@ -64,24 +64,6 @@ html[data-mtd-theme="forest"]{
   --app-glow-one:rgba(20,178,112,.23);
   --app-glow-two:rgba(44,95,255,.19);
 }
-html[data-mtd-theme="plum"]{
-  --app-bg:#16091d;
-  --app-bg-deep:#100616;
-  --app-shell:#210d2a;
-  --app-sidebar:#18091f;
-  --app-sidebar-deep:#100615;
-  --app-surface:#2b1235;
-  --app-surface-deep:#210d2a;
-  --app-surface-solid:#2b1235;
-  --app-field:#200c29;
-  --app-header:rgba(24,9,31,.92);
-  --app-border:#644071;
-  --app-border-soft:#51335d;
-  --app-table-head:#351640;
-  --app-hover:rgba(145,62,171,.2);
-  --app-glow-one:rgba(135,55,255,.27);
-  --app-glow-two:rgba(232,37,186,.22);
-}
 body{background:var(--app-bg)}
 body:before{background:radial-gradient(ellipse at center,var(--app-glow-one),transparent 58%),radial-gradient(ellipse at 76% 45%,var(--app-glow-two),transparent 43%)}
 .shell{background:linear-gradient(135deg,var(--app-shell),var(--app-bg-deep))}
