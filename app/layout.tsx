@@ -5,6 +5,7 @@ import AutoCollapseLongSections from '@/app/components/AutoCollapseLongSections'
 import QuarterlyPreparationMode from '@/app/components/QuarterlyPreparationMode'
 import QuarterlyDraftHydrator from '@/app/components/QuarterlyDraftHydrator'
 import AIHelpWidget from '@/app/components/AIHelpWidget'
+import ThemePicker from '@/app/components/ThemePicker'
 
 export const metadata = {
   title: 'MTD Lab',
@@ -17,5 +18,6 @@ export const metadata = {
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body><ClearWarningsOnRefresh /><AutoCollapseLongSections /><QuarterlyPreparationMode /><QuarterlyDraftHydrator />{children}<AIHelpWidget /></body></html>
+  const themeScript = `try{var t=localStorage.getItem('mtd-lab:colour-theme');if(['midnight','ocean','forest','plum'].includes(t)){document.documentElement.dataset.mtdTheme=t}}catch(e){}`
+  return <html lang="en" data-mtd-theme="midnight" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:themeScript}} /></head><body><ClearWarningsOnRefresh /><AutoCollapseLongSections /><QuarterlyPreparationMode /><QuarterlyDraftHydrator />{children}<ThemePicker /><AIHelpWidget /></body></html>
 }

@@ -8,3 +8,106 @@
 @media(max-width:1000px){.journeyGrid{grid-template-columns:1fr}.journeyStep{min-height:0}.journeyStep p{min-height:0}}
 @media(max-width:640px){.clientSearch{width:100%;min-width:0}.clientSearch>div{display:grid;grid-template-columns:1fr}.clientSearch .btn{width:100%}}
 .clientDetailsPanel{margin-top:22px}.clientDetailsPanel .sectionHead h2{margin:4px 0 5px}.clientDetailsGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}.clientDetailsGrid>div{background:#071128;border:1px solid #1e3156;border-radius:10px;padding:14px}.clientDetailsGrid strong{display:block;margin-top:6px;font-size:14px;overflow-wrap:anywhere}.clientEditForm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}.clientEditForm label{font-size:13px;font-weight:700}.clientEditForm .clientActions,.clientEditForm .status{grid-column:1/-1}.clientManagement{margin-top:20px}.clientManagement .clientActions{margin-top:12px}@media(max-width:1000px){.clientDetailsGrid{grid-template-columns:1fr 1fr}.clientEditForm{grid-template-columns:1fr}}@media(max-width:640px){.clientDetailsGrid{grid-template-columns:1fr}}
+
+/* User-selectable colour themes. Keep semantic status colours unchanged. */
+:root{
+  --app-bg:#020817;
+  --app-bg-deep:#020716;
+  --app-shell:#030b1e;
+  --app-sidebar:#03091c;
+  --app-sidebar-deep:#020717;
+  --app-surface:#07112a;
+  --app-surface-deep:#040d21;
+  --app-surface-solid:#071128;
+  --app-field:#050e23;
+  --app-header:rgba(2,8,24,.9);
+  --app-border:#24385f;
+  --app-border-soft:#1e3156;
+  --app-table-head:#08142f;
+  --app-hover:rgba(20,52,101,.2);
+  --app-glow-one:rgba(54,82,255,.34);
+  --app-glow-two:rgba(170,26,255,.34);
+}
+html[data-mtd-theme="ocean"]{
+  --app-bg:#03131e;
+  --app-bg-deep:#021019;
+  --app-shell:#051a28;
+  --app-sidebar:#031622;
+  --app-sidebar-deep:#02101a;
+  --app-surface:#08283b;
+  --app-surface-deep:#061f2f;
+  --app-surface-solid:#08283b;
+  --app-field:#061d2d;
+  --app-header:rgba(3,20,31,.92);
+  --app-border:#2b5872;
+  --app-border-soft:#234a61;
+  --app-table-head:#0a3047;
+  --app-hover:rgba(24,116,153,.2);
+  --app-glow-one:rgba(0,158,219,.28);
+  --app-glow-two:rgba(45,83,255,.24);
+}
+html[data-mtd-theme="forest"]{
+  --app-bg:#06140f;
+  --app-bg-deep:#04100c;
+  --app-shell:#0a1d17;
+  --app-sidebar:#061711;
+  --app-sidebar-deep:#04110d;
+  --app-surface:#0d2b21;
+  --app-surface-deep:#092219;
+  --app-surface-solid:#0d2b21;
+  --app-field:#081f18;
+  --app-header:rgba(5,22,16,.92);
+  --app-border:#2c5c49;
+  --app-border-soft:#244c3d;
+  --app-table-head:#103426;
+  --app-hover:rgba(36,128,88,.2);
+  --app-glow-one:rgba(20,178,112,.23);
+  --app-glow-two:rgba(44,95,255,.19);
+}
+html[data-mtd-theme="plum"]{
+  --app-bg:#16091d;
+  --app-bg-deep:#100616;
+  --app-shell:#210d2a;
+  --app-sidebar:#18091f;
+  --app-sidebar-deep:#100615;
+  --app-surface:#2b1235;
+  --app-surface-deep:#210d2a;
+  --app-surface-solid:#2b1235;
+  --app-field:#200c29;
+  --app-header:rgba(24,9,31,.92);
+  --app-border:#644071;
+  --app-border-soft:#51335d;
+  --app-table-head:#351640;
+  --app-hover:rgba(145,62,171,.2);
+  --app-glow-one:rgba(135,55,255,.27);
+  --app-glow-two:rgba(232,37,186,.22);
+}
+body{background:var(--app-bg)}
+body:before{background:radial-gradient(ellipse at center,var(--app-glow-one),transparent 58%),radial-gradient(ellipse at 76% 45%,var(--app-glow-two),transparent 43%)}
+.shell{background:linear-gradient(135deg,var(--app-shell),var(--app-bg-deep))}
+.side{background:linear-gradient(180deg,var(--app-sidebar),var(--app-sidebar-deep));border-right-color:var(--app-border-soft)}
+.appHeader{background:var(--app-header);border-bottom-color:var(--app-border-soft)}
+.card,.panel{background:linear-gradient(180deg,var(--app-surface),var(--app-surface-deep));border-color:var(--app-border)}
+.field,.selectField,.inputField{background:var(--app-field);border-color:var(--app-border)}
+.detailGrid>div,.clientDetailsGrid>div,.journeyStep{background:var(--app-surface-solid);border-color:var(--app-border-soft)}
+.status{background:var(--app-surface-solid);border-color:var(--app-border)}
+table{background:color-mix(in srgb,var(--app-bg) 66%,transparent)}
+th{background:var(--app-table-head)}
+th,td{border-bottom-color:var(--app-border-soft)}
+tr:hover td{background:var(--app-hover)}
+.navGroupButton{background:var(--app-surface-solid)}
+.navGroupButton:hover,.navGroupButton[aria-expanded="true"]{background:var(--app-surface)}
+.themePicker{position:fixed;left:18px;bottom:max(18px,env(safe-area-inset-bottom));z-index:95;font-family:Arial,Helvetica,sans-serif}
+.themePickerButton{min-height:42px;display:flex;align-items:center;gap:9px;padding:8px 13px;border:1px solid var(--app-border);border-radius:999px;background:var(--app-surface-solid);color:#eef5ff;box-shadow:0 12px 34px rgba(0,0,0,.34);font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.themePickerButton:hover{filter:brightness(1.12)}
+.themePickerButton:focus-visible,.themeOption:focus-visible{outline:3px solid #62d5ff;outline-offset:2px}
+.themeSwatch{display:block;flex:0 0 18px;width:18px;height:18px;border:2px solid rgba(255,255,255,.78);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.themeMenu{position:absolute;left:0;bottom:52px;width:220px;padding:13px;border:1px solid var(--app-border);border-radius:13px;background:var(--app-surface-deep);box-shadow:0 22px 70px rgba(0,0,0,.52)}
+.themeMenu>strong{display:block;font-size:14px}
+.themeMenuHint{display:block;margin:4px 0 10px;color:#9ba8c3;font-size:11px}
+.themeOption{width:100%;min-height:42px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:8px 9px;border:1px solid transparent;border-radius:8px;background:transparent;color:#eef5ff;text-align:left;font:inherit;font-size:13px;cursor:pointer}
+.themeOption:hover{background:var(--app-hover)}
+.themeOptionSelected{border-color:var(--app-border);background:var(--app-surface-solid);font-weight:800}
+.themeCheck{color:#4ce49b;font-weight:900}
+@media(max-width:760px){.themePicker{right:12px;left:auto;bottom:max(12px,env(safe-area-inset-bottom))}.themePickerButton{min-height:40px}.themeMenu{right:0;left:auto;bottom:49px}}
+@media(prefers-reduced-motion:reduce){.themePickerButton{transition:none}}
