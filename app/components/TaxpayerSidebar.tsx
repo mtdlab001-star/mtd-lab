@@ -102,6 +102,7 @@ export default function TaxpayerSidebar({ taxpayerId, active, sourceTypes }: Pro
         {item('state-benefits', 'State Benefits', `/taxpayers/${id}/end-of-year/state-benefits`)}
         {item('employment', 'Employment Income', `/taxpayers/${id}/end-of-year/employment`)}
       </>)}
+      <Link href="/support">Support</Link>
     </nav>
     <div className="operator">Operated by Glomaxel IT Service</div>
   </aside>
