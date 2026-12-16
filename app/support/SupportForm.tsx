@@ -17,7 +17,10 @@ export default function SupportForm({clients,defaultName,defaultEmail}:{clients:
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
     setBusy(true);setError('');setTicket('')
-    const form=new FormData(event.currentTarget)
+    // React's event currentTarget is not reliable after an awaited request.
+    // Keep the form element itself so a successful submission can reset safely.
+    const formElement=event.currentTarget
+    const form=new FormData(formElement)
     try{
       const response=await fetch('/api/support/tickets',{method:'POST',body:form})
       const result=await response.json()
@@ -25,7 +28,7 @@ export default function SupportForm({clients,defaultName,defaultEmail}:{clients:
       setTicket(result.ticketNumber)
       setAttachmentCount(Number(result.attachmentCount||0))
       setFileNames([])
-      event.currentTarget.reset()
+      formElement.reset()
       router.refresh()
     }catch(caught){setError(caught instanceof Error?caught.message:'Your support request could not be submitted.')}
     finally{setBusy(false)}
