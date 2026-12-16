@@ -5,6 +5,7 @@ import {currentWorkspace,taxpayerBelongsToWorkspace} from '@/lib/workspace'
 
 const categories=new Set(['access','hmrc-connection','digital-records','quarterly-update','year-end','billing','other'])
 const allowedFiles=new Set(['application/pdf','image/jpeg','image/png','image/webp'])
+const supportRecipient=process.env.SUPPORT_NOTIFICATION_EMAIL||'mtdlab001@gmail.com'
 
 function clean(value:unknown,max:number){
   return String(value||'').trim().replace(/\u0000/g,'').slice(0,max)
@@ -25,6 +26,62 @@ function matchesDeclaredType(bytes:Uint8Array,type:string){
   if(type==='image/png')return bytes.length>=8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47&&bytes[4]===0x0d&&bytes[5]===0x0a&&bytes[6]===0x1a&&bytes[7]===0x0a
   if(type==='image/webp')return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP'
   return false
+}
+
+function escapeHtml(value:string){
+  return value.replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]||character))
+}
+
+async function sendSupportNotification(input:{
+  ticketNumber:string
+  contactName:string
+  contactEmail:string
+  category:string
+  subject:string
+  description:string
+  submittedBy:string
+  firmId:string
+  taxpayerId:string
+  taxYear:string
+  pageUrl:string
+  attachments:File[]
+}){
+  const apiKey=process.env.RESEND_API_KEY
+  if(!apiKey){
+    console.warn('Support email notification skipped because RESEND_API_KEY is not configured')
+    return false
+  }
+  const attachmentSummary=input.attachments.length
+    ?input.attachments.map(file=>`${file.name} (${Math.ceil(file.size/1024)} KB)`).join(', ')
+    :'None'
+  const rows=[
+    ['Reference',input.ticketNumber],
+    ['Submitted by',`${input.contactName} (${input.contactEmail})`],
+    ['MTD Lab user',input.submittedBy],
+    ['Firm ID',input.firmId],
+    ['Category',input.category],
+    ['Subject',input.subject],
+    ['Affected client',input.taxpayerId||'Not specified'],
+    ['Tax year',input.taxYear||'Not specified'],
+    ['Page or area',input.pageUrl||'Not specified'],
+    ['Private attachments',attachmentSummary],
+  ]
+  const response=await fetch('https://api.resend.com/emails',{
+    method:'POST',
+    headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      from:process.env.SUPPORT_FROM_EMAIL||'MTD Lab Support <onboarding@resend.dev>',
+      to:[supportRecipient],
+      reply_to:input.contactEmail,
+      subject:`MTD Lab support request ${input.ticketNumber}: ${input.subject}`,
+      html:`<h2>New MTD Lab support request</h2><table>${rows.map(([label,value])=>`<tr><th align="left" valign="top">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('')}</table><h3>Description</h3><p>${escapeHtml(input.description).replace(/\n/g,'<br>')}</p><p>Any uploaded files remain in MTD Lab's private support storage and are not attached to this email.</p>`,
+    }),
+  })
+  if(!response.ok){
+    console.error('Support email notification failed',response.status,await response.text())
+    return false
+  }
+  return true
 }
 
 export async function POST(req:Request){
@@ -88,7 +145,21 @@ export async function POST(req:Request){
       await db.from('support_tickets').delete().eq('id',ticket.id).eq('firm_id',workspace.firmId)
       throw uploadError
     }
-    return NextResponse.json({success:true,ticketNumber:number,attachmentCount:attachments.length})
+    const notificationSent=await sendSupportNotification({
+      ticketNumber:number,
+      contactName,
+      contactEmail,
+      category,
+      subject,
+      description,
+      submittedBy:workspace.username,
+      firmId:workspace.firmId,
+      taxpayerId,
+      taxYear,
+      pageUrl,
+      attachments,
+    })
+    return NextResponse.json({success:true,ticketNumber:number,attachmentCount:attachments.length,notificationSent})
   }catch(error){
     console.error('Support ticket could not be created',error)
     return NextResponse.json({error:'Your support request could not be submitted. Please try again.'},{status:500})
