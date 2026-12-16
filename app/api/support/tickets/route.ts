@@ -4,6 +4,7 @@ import {supabaseAdmin} from '@/lib/supabase-admin'
 import {currentWorkspace,taxpayerBelongsToWorkspace} from '@/lib/workspace'
 
 const categories=new Set(['access','hmrc-connection','digital-records','quarterly-update','year-end','billing','other'])
+const allowedFiles=new Set(['application/pdf','image/jpeg','image/png','image/webp'])
 
 function clean(value:unknown,max:number){
   return String(value||'').trim().replace(/\u0000/g,'').slice(0,max)
@@ -14,20 +15,33 @@ function ticketNumber(){
   return `MTD-${day}-${crypto.randomUUID().slice(0,8).toUpperCase()}`
 }
 
+function safeName(value:string){
+  return value.normalize('NFKC').replace(/[^a-zA-Z0-9._-]+/g,'-').replace(/^-+|-+$/g,'').slice(-120)||'attachment'
+}
+
+function matchesDeclaredType(bytes:Uint8Array,type:string){
+  if(type==='application/pdf')return bytes.length>=5&&bytes[0]===0x25&&bytes[1]===0x50&&bytes[2]===0x44&&bytes[3]===0x46&&bytes[4]===0x2d
+  if(type==='image/jpeg')return bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff
+  if(type==='image/png')return bytes.length>=8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47&&bytes[4]===0x0d&&bytes[5]===0x0a&&bytes[6]===0x1a&&bytes[7]===0x0a
+  if(type==='image/webp')return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP'
+  return false
+}
+
 export async function POST(req:Request){
   if(!isSameOriginRequest(req))return NextResponse.json({error:'Invalid request origin.'},{status:403})
   try{
     const workspace=await currentWorkspace()
     if(!workspace)return NextResponse.json({error:'Your MTD Lab session is not available.'},{status:403})
-    const body=await req.json()
-    const contactName=clean(body?.contactName,120)
-    const contactEmail=clean(body?.contactEmail,254).toLowerCase()
-    const category=clean(body?.category,40)
-    const subject=clean(body?.subject,160)
-    const description=clean(body?.description,5000)
-    const taxpayerId=clean(body?.taxpayerId,200)
-    const taxYear=clean(body?.taxYear,7)
-    const pageUrl=clean(body?.pageUrl,500)
+    const body=await req.formData()
+    const contactName=clean(body.get('contactName'),120)
+    const contactEmail=clean(body.get('contactEmail'),254).toLowerCase()
+    const category=clean(body.get('category'),40)
+    const subject=clean(body.get('subject'),160)
+    const description=clean(body.get('description'),5000)
+    const taxpayerId=clean(body.get('taxpayerId'),200)
+    const taxYear=clean(body.get('taxYear'),7)
+    const pageUrl=clean(body.get('pageUrl'),500)
+    const attachments=body.getAll('attachments').filter((item):item is File=>item instanceof File&&item.size>0)
     if(!contactName)return NextResponse.json({error:'Enter your name.'},{status:400})
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))return NextResponse.json({error:'Enter a valid contact email address.'},{status:400})
     if(!categories.has(category))return NextResponse.json({error:'Choose what you need help with.'},{status:400})
@@ -35,8 +49,16 @@ export async function POST(req:Request){
     if(description.length<20)return NextResponse.json({error:'Describe the problem in at least 20 characters.'},{status:400})
     if(taxYear&&!/^20\d{2}-\d{2}$/.test(taxYear))return NextResponse.json({error:'Enter the tax year as 2026-27.'},{status:400})
     if(taxpayerId&&!(await taxpayerBelongsToWorkspace(taxpayerId,workspace)))return NextResponse.json({error:'The selected client is not available in this workspace.'},{status:400})
+    if(attachments.length>3)return NextResponse.json({error:'Attach no more than 3 files.'},{status:400})
+    for(const file of attachments){
+      if(file.size>10_000_000)return NextResponse.json({error:'Each attachment must be no larger than 10 MB.'},{status:400})
+      if(!allowedFiles.has(file.type))return NextResponse.json({error:'Attachments must be PDF, JPEG, PNG or WebP files.'},{status:400})
+      const header=new Uint8Array((await file.slice(0,16).arrayBuffer()))
+      if(!matchesDeclaredType(header,file.type))return NextResponse.json({error:`${file.name} does not match its declared file type.`},{status:400})
+    }
     const number=ticketNumber()
-    const {error}=await supabaseAdmin().from('support_tickets').insert({
+    const db=supabaseAdmin()
+    const {data:ticket,error}=await db.from('support_tickets').insert({
       ticket_number:number,
       firm_id:workspace.firmId,
       submitted_by:workspace.username,
@@ -48,9 +70,25 @@ export async function POST(req:Request){
       taxpayer_id:taxpayerId||null,
       tax_year:taxYear||null,
       page_url:pageUrl||null,
-    })
+    }).select('id').single()
     if(error)throw error
-    return NextResponse.json({success:true,ticketNumber:number})
+    const uploaded:string[]=[]
+    try{
+      for(const file of attachments){
+        const objectPath=`${workspace.firmId}/${ticket.id}/${crypto.randomUUID()}-${safeName(file.name)}`
+        const buffer=await file.arrayBuffer()
+        const {error:uploadError}=await db.storage.from('mtd-support-attachments').upload(objectPath,buffer,{contentType:file.type,upsert:false,cacheControl:'3600'})
+        if(uploadError)throw uploadError
+        uploaded.push(objectPath)
+        const {error:metadataError}=await db.from('support_ticket_attachments').insert({ticket_id:ticket.id,firm_id:workspace.firmId,object_path:objectPath,file_name:file.name,mime_type:file.type,file_size:file.size})
+        if(metadataError)throw metadataError
+      }
+    }catch(uploadError){
+      if(uploaded.length)await db.storage.from('mtd-support-attachments').remove(uploaded)
+      await db.from('support_tickets').delete().eq('id',ticket.id).eq('firm_id',workspace.firmId)
+      throw uploadError
+    }
+    return NextResponse.json({success:true,ticketNumber:number,attachmentCount:attachments.length})
   }catch(error){
     console.error('Support ticket could not be created',error)
     return NextResponse.json({error:'Your support request could not be submitted. Please try again.'},{status:500})
