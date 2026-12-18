@@ -53,7 +53,7 @@ export async function POST(req:Request){
   const {data:ownedTaxpayer}=await db.from('taxpayers').select('id').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle()
   if(!ownedTaxpayer)return NextResponse.redirect(new URL('/taxpayers?error=Taxpayer%20workspace%20not%20found',req.url),303)
   try{
-    const fraud=buildFraudHeaders(req,form,taxpayerId)
+    const fraud=buildFraudHeaders(req,form,workspace.username)
     if(fraud.missing.length)throw new Error(`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`)
     const actingAgentId=requestedAgentId?await resolveConnectedAgentForPermission(taxpayerId,'can_view_obligations',requestedAgentId):null
     if(requestedAgentId&&!actingAgentId)throw new Error('The selected agent is not connected or authorised to view this taxpayer’s HMRC obligations.')

@@ -207,7 +207,7 @@ test('delegated agent relationship controls are firm scoped and audited',()=>{
   const page=readFileSync('app/taxpayers/[id]/agents/page.tsx','utf8')
 
   assert.match(route,/currentWorkspace/)
-  assert.match(route,/buildFraudHeaders\(req,form,taxpayerId\)/)
+  assert.match(route,/buildFraudHeaders\(req,form,workspace\.username\)/)
   assert.match(route,/db\.from\('taxpayers'\).*\.eq\('firm_id',workspace\.firmId\)/)
   assert.match(route,/db\.from\('mtd_agents'\).*\.eq\('firm_id',workspace\.firmId\)/)
   assert.match(route,/db\.from\('mtd_agent_authorisations'\).*\.eq\('firm_id',workspace\.firmId\)/)

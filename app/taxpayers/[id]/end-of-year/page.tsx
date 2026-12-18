@@ -15,11 +15,11 @@ export default async function EndOfYearPage({params,searchParams}:{params:Promis
  const [{data:taxpayer},{data:businesses},{data:obligations},{data:submissions}]=await Promise.all([
   db.from('taxpayers').select('display_name,nino').eq('id',id).eq('firm_id',workspace.firmId).maybeSingle(),
   db.from('hmrc_businesses').select('*').eq('taxpayer_id',id).eq('firm_id',workspace.firmId),
-  db.from('hmrc_obligations').select('*').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).gte('period_start','2025-04-06'),
+  db.from('hmrc_obligations').select('*').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).gte('period_end','2025-04-06'),
   db.from('hmrc_quarterly_submissions').select('*').eq('taxpayer_id',id).eq('firm_id',workspace.firmId)
  ])
  if(!taxpayer)redirect('/taxpayers')
- const years=Array.from(new Set((obligations||[]).map((o:any)=>taxYearFromDate(o.period_start)))).sort().reverse()
+ const years=Array.from(new Set((obligations||[]).map((o:any)=>taxYearFromDate(o.period_end)))).sort().reverse()
  const selected=qs.taxYear&&years.includes(qs.taxYear)?qs.taxYear:(years[0]||'2026-27')
  const [{data:reviews},{data:calculations}]=await Promise.all([
   db.from('mtd_year_end_reviews').select('section,status,note,reviewed_at').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('tax_year',selected),
@@ -33,10 +33,10 @@ export default async function EndOfYearPage({params,searchParams}:{params:Promis
  const acceptedCalculation:any=calculations?.[0]||null
  const calculationReady=Boolean(acceptedCalculation?.calculation_id)
  const tracked=[...YEAR_END_REVIEW_SECTIONS]
- const readiness=yearEndFinalisationStatus({taxYear:selected,businessCount,obligations:obligations||[],reviews:reviews||[]})
+ const readiness=yearEndFinalisationStatus({taxYear:selected,businesses:businesses||[],obligations:obligations||[],reviews:reviews||[]})
  const {canFinalise,blockers,incomeSourcesReady,quarterlyReady,reviewComplete,yearObligationCount,dueCount,notDueYetCount,completedReviewCount}=readiness
- const quarterlyLabel=quarterlyReady?'Complete':dueCount>0?(notDueYetCount>0?`${dueCount} Due · ${notDueYetCount} Not Due Yet`:`${dueCount} Due`):`${notDueYetCount} Not Due Yet`
- const quarterlyChecklist=quarterlyReady?'Complete':dueCount>0?'Due periods remain':'Future periods remain'
+ const quarterlyLabel=quarterlyReady?'Complete':readiness.missingBusinessIds.length||readiness.incompleteBusinessIds.length||readiness.unknownObligationCount||!yearObligationCount?'Missing or incomplete obligations':dueCount>0?(notDueYetCount>0?`${dueCount} Due · ${notDueYetCount} Not Due Yet`:`${dueCount} Due`):`${notDueYetCount} Not Due Yet`
+ const quarterlyChecklist=quarterlyReady?'Complete':readiness.missingBusinessIds.length||readiness.incompleteBusinessIds.length||readiness.unknownObligationCount||!yearObligationCount?'Missing or incomplete obligations':dueCount>0?'Due periods remain':'Future periods remain'
  const statusInfo=(section:string)=>{const r:any=reviewMap.get(section);if(!r)return {label:'Not reviewed',cls:'statusOpen'};if(r.status==='reviewed')return {label:'Reviewed',cls:'statusDone'};if(r.status==='not_applicable')return {label:'Not applicable',cls:'statusDone'};return {label:'Action required',cls:'statusOpen'}}
  const reviewButtons=(section:string)=><form method="post" action="/api/year-end/review" style={{display:'flex',gap:6,flexWrap:'wrap'}}><input type="hidden" name="taxpayerId" value={id}/><input type="hidden" name="taxYear" value={selected}/><input type="hidden" name="section" value={section}/><button className="btn btnSmall" name="status" value="reviewed" type="submit">Mark reviewed</button><button className="btn btnSmall" name="status" value="not_applicable" type="submit">Not applicable</button><button className="btn btnSmall" name="status" value="action_required" type="submit">Needs action</button></form>
  return <div className="shell"><TaxpayerSidebar taxpayerId={id} active="end-of-year"/><main className="main">

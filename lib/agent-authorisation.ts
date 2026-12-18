@@ -38,7 +38,7 @@ export async function agentCan(taxpayerId:string,agentId:string,permission:Agent
   const row:any=await getAgentAuthorisation(taxpayerId,agentId)
   if(!row||row.status!=='authorised') return false
   if(row.revoked_at) return false
-  if(row.mtd_agents?.status&&row.mtd_agents.status!=='active') return false
+  if(row.mtd_agents?.status!=='active') return false
   return row[permission]===true
 }
 

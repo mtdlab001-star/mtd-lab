@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildForeignPropertyCumulativePayload, buildUkPropertyCumulativePayload } from '../lib/hmrc-quarterly.ts'
+import { buildForeignPropertyCumulativePayload, buildUkPropertyCumulativePayload, validateUkPropertyCumulativeAmounts } from '../lib/hmrc-quarterly.ts'
 
 test('UK property payload follows HMRC v6 detailed cumulative schema',()=>{
   const payload=buildUkPropertyCumulativePayload({
@@ -65,4 +65,11 @@ test('foreign property payload uses property ID for 2026 to 2027 cumulative subm
     expenses:{consolidatedExpenses:1012}
   }])
   assert.equal('foreignNonFhlProperty' in payload,false)
+})
+
+test('UK property v6 rejects invalid amounts before sending',()=>{
+  for(const p of [{rents:-1},{rents:1.123},{rents:Infinity},{rents:100000000000},{residentialFinancialCost:-1}]){
+    assert.equal(validateUkPropertyCumulativeAmounts(buildUkPropertyCumulativePayload(p)),false)
+  }
+  assert.equal(validateUkPropertyCumulativeAmounts(buildUkPropertyCumulativePayload({rents:1000.99,repairsMaintenance:-12.50})),true)
 })

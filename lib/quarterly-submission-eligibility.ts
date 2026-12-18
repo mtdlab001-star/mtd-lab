@@ -77,7 +77,7 @@ export function quarterlySubmissionEligibility(input:EligibilityInput):Quarterly
     o.taxpayer_id===input.taxpayerId&&
     o.period_start===input.periodStart&&
     o.period_end===input.periodEnd&&
-    (!o.business_id||o.business_id===input.businessId)&&
+    o.business_id===input.businessId&&
     String(o.status||'').toLowerCase()==='open'
   )
   if(!obligation)return {ok:false,error:'No open eligible HMRC obligation matches this business and period'}

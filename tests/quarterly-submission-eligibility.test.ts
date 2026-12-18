@@ -60,3 +60,7 @@ test('does not treat an unassigned obligation as proof of an arbitrary business'
   const result=quarterlySubmissionEligibility({...base,business:null,obligations:[{...base.obligations[0],business_id:null}]})
   assert.deepEqual(result,{ok:false,error:'Select a valid HMRC business before submission'})
 })
+
+test('an unassigned obligation cannot be submitted even for a known business',()=>{
+  assert.equal(quarterlySubmissionEligibility({...base,obligations:[{...base.obligations[0],business_id:null}]}).ok,false)
+})

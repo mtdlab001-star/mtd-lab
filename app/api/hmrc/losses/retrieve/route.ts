@@ -25,7 +25,7 @@ export async function POST(req:Request){
  if(!taxpayer?.nino||!business){back.searchParams.set('error','Taxpayer or HMRC business is not available in this accounting workspace');return NextResponse.redirect(back,303)}
  let token:string
  try{token=await getValidHmrcAccessToken(taxpayerId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
- const fraud=buildFraudHeaders(req,form,taxpayerId)
+ const fraud=buildFraudHeaders(req,form,workspace.username)
  if(fraud.missing.length){back.searchParams.set('error',`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`);return NextResponse.redirect(back,303)}
  try{
   const endpoint=`/individuals/losses/${encodeURIComponent(taxpayer.nino)}/businesses/${encodeURIComponent(businessId)}/loss-claims/${encodeURIComponent(taxYear)}`

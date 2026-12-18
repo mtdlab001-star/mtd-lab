@@ -4,11 +4,12 @@ import { readFileSync } from 'node:fs'
 import { YEAR_END_REVIEW_SECTIONS, taxYearHasEnded, yearEndFinalisationStatus } from '../lib/year-end-finalisation.ts'
 
 const completedReviews=YEAR_END_REVIEW_SECTIONS.map(section=>({section,status:'reviewed'}))
+const business={business_id:'business-1'}
 const fulfilledObligations=[
-  {period_start:'2026-04-06',period_end:'2026-07-05',status:'fulfilled'},
-  {period_start:'2026-04-06',period_end:'2026-10-05',status:'fulfilled'},
-  {period_start:'2026-04-06',period_end:'2027-01-05',status:'fulfilled'},
-  {period_start:'2026-04-06',period_end:'2027-04-05',status:'fulfilled'},
+  {business_id:'business-1',period_start:'2026-04-06',period_end:'2026-07-05',status:'fulfilled'},
+  {business_id:'business-1',period_start:'2026-04-06',period_end:'2026-10-05',status:'fulfilled'},
+  {business_id:'business-1',period_start:'2026-04-06',period_end:'2027-01-05',status:'fulfilled'},
+  {business_id:'business-1',period_start:'2026-04-06',period_end:'2027-04-05',status:'fulfilled'},
 ]
 
 test('tax year finalisation starts on 6 April after the selected year',()=>{
@@ -19,7 +20,7 @@ test('tax year finalisation starts on 6 April after the selected year',()=>{
 test('year end remains blocked before the tax year ends',()=>{
   const result=yearEndFinalisationStatus({
     taxYear:'2026-27',
-    businessCount:1,
+    businesses:[business],
     obligations:fulfilledObligations,
     reviews:completedReviews,
     now:new Date('2026-08-30T00:00:00Z'),
@@ -31,7 +32,7 @@ test('year end remains blocked before the tax year ends',()=>{
 test('year end requires income sources, obligations and all controlled reviews',()=>{
   const result=yearEndFinalisationStatus({
     taxYear:'2026-27',
-    businessCount:0,
+    businesses:[],
     obligations:[],
     reviews:completedReviews.slice(0,-1),
     now:new Date('2027-04-06T00:00:00Z'),
@@ -46,8 +47,8 @@ test('year end requires income sources, obligations and all controlled reviews',
 test('a due quarterly obligation blocks year end',()=>{
   const result=yearEndFinalisationStatus({
     taxYear:'2026-27',
-    businessCount:1,
-    obligations:[...fulfilledObligations,{period_start:'2026-04-06',period_end:'2027-04-05',status:'open'}],
+    businesses:[business],
+    obligations:[...fulfilledObligations,{business_id:'business-1',period_start:'2026-04-06',period_end:'2027-04-05',status:'open'}],
     reviews:completedReviews,
     now:new Date('2027-04-06T00:00:00Z'),
   })
@@ -59,10 +60,10 @@ test('a due quarterly obligation blocks year end',()=>{
 test('future quarterly obligations remain not due until their period has fully ended',()=>{
   const result=yearEndFinalisationStatus({
     taxYear:'2026-27',
-    businessCount:1,
+    businesses:[business],
     obligations:[
-      {period_start:'2026-04-06',period_end:'2026-07-05',status:'fulfilled'},
-      {period_start:'2026-04-06',period_end:'2026-10-05',status:'open'},
+      {business_id:'business-1',period_start:'2026-04-06',period_end:'2026-07-05',status:'fulfilled'},
+      {business_id:'business-1',period_start:'2026-04-06',period_end:'2026-10-05',status:'open'},
     ],
     reviews:completedReviews,
     now:new Date('2026-10-05T23:59:59.999Z'),
@@ -75,8 +76,8 @@ test('future quarterly obligations remain not due until their period has fully e
 test('year end becomes ready only when every server condition is satisfied',()=>{
   const result=yearEndFinalisationStatus({
     taxYear:'2026-27',
-    businessCount:3,
-    obligations:fulfilledObligations,
+    businesses:[business,{business_id:'business-2'},{business_id:'business-3'}],
+    obligations:[...fulfilledObligations,...fulfilledObligations.map(o=>({...o,business_id:'business-2'})),...fulfilledObligations.map(o=>({...o,business_id:'business-3'}))],
     reviews:completedReviews,
     now:new Date('2027-04-06T00:00:00Z'),
   })
@@ -94,16 +95,16 @@ test('intent to finalise and Final Declaration routes enforce the shared server 
   assert.match(trigger,/yearEndFinalisationStatus/)
   assert.match(trigger,/if\(!readiness\.canFinalise\)/)
   assert.ok(trigger.indexOf('if(!readiness.canFinalise)')<trigger.indexOf('let token:string'))
-  assert.match(trigger,/select\('period_start,period_end,status'\)/)
-  assert.match(trigger,/\.gte\('period_start',period\.from\)\.lte\('period_end',period\.to\)/)
+  assert.match(trigger,/select\('business_id,period_start,period_end,status'\)/)
+  assert.match(trigger,/\.gte\('period_end',period\.from\)\.lte\('period_end',period\.to\)/)
 
   assert.match(declaration,/yearEndFinalisationStatus/)
   assert.match(declaration,/if\(!readiness\.canFinalise\)/)
-  assert.match(declaration,/select\('period_start,period_end,status'\)/)
-  assert.match(declaration,/\.gte\('period_start',period\.from\)\.lte\('period_end',period\.to\)/)
+  assert.match(declaration,/select\('business_id,period_start,period_end,status'\)/)
+  assert.match(declaration,/\.gte\('period_end',period\.from\)\.lte\('period_end',period\.to\)/)
 
   assert.match(calculationPage,/!readiness\.canFinalise/)
-  assert.match(calculationPage,/select\('period_start,period_end,status'\)/)
+  assert.match(calculationPage,/select\('business_id,period_start,period_end,status'\)/)
 })
 
 test('end of year checklist recognises an accepted HMRC calculation retrieval',()=>{
@@ -113,4 +114,25 @@ test('end of year checklist recognises an accepted HMRC calculation retrieval',(
   assert.match(page,/eq\('status','accepted'\)/)
   assert.match(page,/calculationReady\?'Retrieved':'Required'/)
   assert.doesNotMatch(page,/<span className="statusPill statusOpen">Required<\/span>/)
+})
+
+test('one fulfilled business cannot satisfy another business finalisation',()=>{
+  const result=yearEndFinalisationStatus({taxYear:'2026-27',businesses:[business,{business_id:'business-2'}],obligations:fulfilledObligations,reviews:completedReviews,now:new Date('2027-04-06')})
+  assert.equal(result.canFinalise,false)
+  assert.deepEqual(result.missingBusinessIds,['business-2'])
+})
+test('calendar-period obligations belong to the year of their end date',()=>{
+  const obligations=fulfilledObligations.map((o,i)=>({...o,period_start:'2026-04-01',period_end:['2026-06-30','2026-09-30','2026-12-31','2027-03-31'][i]}))
+  assert.equal(yearEndFinalisationStatus({taxYear:'2026-27',businesses:[business],obligations,reviews:completedReviews,now:new Date('2027-04-06')}).canFinalise,true)
+})
+test('unknown status and missing business IDs cannot pass finalisation',()=>{
+  for(const row of [{...fulfilledObligations[0],status:'unknown'},{...fulfilledObligations[0],business_id:null}]){
+    assert.equal(yearEndFinalisationStatus({taxYear:'2026-27',businesses:[business],obligations:[...fulfilledObligations,row],reviews:completedReviews,now:new Date('2027-04-06')}).canFinalise,false)
+  }
+})
+
+test('duplicates cannot disguise missing periods for a full-year business',()=>{
+  const result=yearEndFinalisationStatus({taxYear:'2026-27',businesses:[business],obligations:[...fulfilledObligations.slice(0,3),fulfilledObligations[0]],reviews:completedReviews,now:new Date('2027-04-06')})
+  assert.equal(result.canFinalise,false)
+  assert.deepEqual(result.incompleteBusinessIds,['business-1'])
 })

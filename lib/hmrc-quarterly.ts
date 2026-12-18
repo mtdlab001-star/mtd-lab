@@ -17,6 +17,16 @@ export function buildSelfEmploymentCumulativePayload(p:any){
   }
 }
 
+export function validateUkPropertyCumulativeAmounts(payload:ReturnType<typeof buildUkPropertyCumulativePayload>){
+  const signed=new Set(['premisesRunningCosts','repairsAndMaintenance','financialCosts','professionalFees','costOfServices','other','travelCosts'])
+  const verify=(obj:Record<string,unknown>,inExpenses=false):boolean=>Object.entries(obj).every(([key,value])=>{
+    if(value&&typeof value==='object')return verify(value as Record<string,unknown>,false)
+    if(typeof value!=='number'||!Number.isFinite(value))return false
+    return value<=99999999999.99&&value>=(inExpenses&&signed.has(key)?-99999999999.99:0)&&Math.abs(value-Math.round(value*100)/100)<0.0000001
+  })
+  return verify(payload.ukProperty.income)&&verify(payload.ukProperty.expenses,true)
+}
+
 export function buildUkPropertyCumulativePayload(p:any){
   // Property Business API v6.0: detailed expenses are sent without consolidatedExpenses.
   // HMRC rejects a request that supplies both expense methods.
