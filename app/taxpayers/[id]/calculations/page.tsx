@@ -20,10 +20,10 @@ export default async function CalculationsPage({params,searchParams}:{params:Pro
   const qs=await searchParams
   const workspace=await currentWorkspace();if(!workspace)redirect('/login')
   const db=supabaseAdmin()
-  const [{data:taxpayer},{count:businessCount},{data:obligations},{data:submissions},{data:agentRows},{data:relationshipRows}]=await Promise.all([
+  const [{data:taxpayer},{data:businesses},{data:obligations},{data:submissions},{data:agentRows},{data:relationshipRows}]=await Promise.all([
     db.from('taxpayers').select('display_name,nino').eq('id',id).eq('firm_id',workspace.firmId).maybeSingle(),
-    db.from('hmrc_businesses').select('id',{count:'exact',head:true}).eq('taxpayer_id',id).eq('firm_id',workspace.firmId),
-    db.from('hmrc_obligations').select('period_start,period_end,status').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).gte('period_start','2025-04-06'),
+    db.from('hmrc_businesses').select('business_id,raw').eq('taxpayer_id',id).eq('firm_id',workspace.firmId),
+    db.from('hmrc_obligations').select('business_id,period_start,period_end,status').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).gte('period_end','2025-04-06'),
     db.from('hmrc_quarterly_submissions').select('tax_year,status').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('status','submitted'),
     db.from('mtd_agent_authorisations').select('agent_id,expires_at').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('status','authorised').eq('can_submit_final_declaration',true),
     db.from('mtd_submission_audit').select('acting_agent_id,status,request_summary,created_at').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('event_type','agent_relationship_check').order('created_at',{ascending:false})
@@ -38,7 +38,7 @@ export default async function CalculationsPage({params,searchParams}:{params:Pro
   const finalAgents=finalAgentRows.filter((r:any)=>{const check=latestRelationship.get(String(r.agent_id));return (!r.expires_at||new Date(r.expires_at).getTime()>Date.now())&&r.mtd_agents?.status==='active'&&check?.status==='accepted'&&check?.request_summary?.agentType==='main'})
   const selectedActingAgentId=finalAgents.some((r:any)=>String(r.agent_id)===String(qs.actingAgentId||''))?String(qs.actingAgentId):''
   const selectedAgent=selectedActingAgentId?finalAgents.find((r:any)=>String(r.agent_id)===selectedActingAgentId):null
-  const years=Array.from(new Set([...(obligations||[]).map((o:any)=>taxYearFromDate(o.period_start)),...(submissions||[]).map((s:any)=>s.tax_year).filter(Boolean)])).sort().reverse()
+  const years=Array.from(new Set([...(obligations||[]).map((o:any)=>taxYearFromDate(o.period_end)),...(submissions||[]).map((s:any)=>s.tax_year).filter(Boolean)])).sort().reverse()
   const selected=qs.taxYear&&years.includes(qs.taxYear)?qs.taxYear:(years[0]||'2026-27')
   const [{data:storedRows},{data:reviews}]=await Promise.all([
     db.from('mtd_submission_audit').select('calculation_id,response_summary,response_payload,hmrc_correlation_id,created_at,acting_agent_id').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('tax_year',selected).eq('event_type','tax_calculation_retrieval').eq('status','accepted').order('created_at',{ascending:false}).limit(1),
@@ -49,14 +49,14 @@ export default async function CalculationsPage({params,searchParams}:{params:Pro
   const storedAgent=storedActingAgentId?finalAgents.find((r:any)=>String(r.agent_id)===storedActingAgentId):null
   const result:any=stored?.response_summary||stored?.response_payload||null
   const calculationId=String(qs.calculationId||stored?.calculation_id||result?.metadata?.calculationId||'')
-  const hasCompletedCalculation=Boolean(result&&calculationId)
+  const hasCompletedCalculation=Boolean(result&&calculationId&&calculationId===String(stored?.calculation_id||''))
   const totalIncomeTax=findNumber(result,['totalIncomeTaxAndNicsDue','totalIncomeTaxDue','incomeTaxDueAfterTaxReductions','incomeTaxDue'])
   const totalTaxableIncome=findNumber(result,['totalTaxableIncome','totalIncomeReceivedFromAllSources','totalIncome'])
   const totalTaxDue=findNumber(result,['totalTaxDue','totalTaxAndNicsDue','totalIncomeTaxAndNicsDue'])
   const totalTaxDeducted=findNumber(result,['totalTaxDeducted','taxDeductedAtSource','totalTaxPaid'])
   const allowances=findNumber(result,['totalAllowancesAndDeductions','allowancesAllocated','personalAllowance'])
   const messages=result?collectMessages(result).slice(0,8):[]
-  const readiness=yearEndFinalisationStatus({taxYear:selected,businessCount:businessCount||0,obligations:obligations||[],reviews:reviews||[]})
+  const readiness=yearEndFinalisationStatus({taxYear:selected,businesses:businesses||[],obligations:obligations||[],reviews:reviews||[]})
   const hasSandboxValues=sandboxSignal(result)
   const winterFuelCharge=winterFuelPaymentCharge(result)
 

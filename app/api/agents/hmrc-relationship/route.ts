@@ -53,7 +53,7 @@ export async function POST(req:Request){
     const arn=cleanArn(agent.hmrc_arn)
     const nino=String(taxpayer.nino).trim().toUpperCase()
     const accessToken=await getValidAgentHmrcAccessToken(agentId)
-    const fraud=buildFraudHeaders(req,form,taxpayerId)
+    const fraud=buildFraudHeaders(req,form,workspace.username)
     if(fraud.missing.length)throw new Error(`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`)
     const relationshipPayload={service:'MTD-IT',clientIdType:'ni',clientId:nino,knownFact,agentType}
 

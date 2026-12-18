@@ -41,6 +41,11 @@ test('production fraud headers still require real vendor values',()=>{
     clientPublicPort:'443',
     multiFactor:'type=OTHER&timestamp=2026-08-24T15:30:00.000Z'
   }),'sandbox-29a681df')
+  assert.ok(result.missing.includes('Gov-Client-Public-Port'))
+  assert.ok(result.missing.includes('Gov-Client-Multi-Factor'))
+  assert.equal(result.headers['Gov-Client-Public-Port'],'')
+  assert.equal(result.headers['Gov-Client-Multi-Factor'],'')
+  assert.equal(result.headers['Gov-Client-User-IDs'],'mtd-lab=sandbox-29a681df')
   assert.ok(result.missing.includes('Gov-Vendor-Forwarded'))
   assert.ok(result.missing.includes('Gov-Vendor-License-IDs'))
   assert.ok(result.missing.includes('Gov-Vendor-Public-IP'))

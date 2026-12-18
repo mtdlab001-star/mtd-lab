@@ -60,7 +60,7 @@ export async function POST(req: Request) {
     if (productionBlocker) throw new Error(productionBlocker)
     assertSandboxFeature('Plant and machinery first year allowance', section?.allowances?.firstYearAllowanceOnPlantAndMachinery !== undefined)
     if (form.get('annualConfirmed') !== 'yes') throw new Error('Confirm the reviewed annual changes before submitting.')
-    const fraud = buildFraudHeaders(req, form, taxpayerId)
+    const fraud = buildFraudHeaders(req, form, workspace.username)
     if (fraud.missing.length) throw new Error(`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`)
     const token = await getHmrcAccessTokenForActingCapacity(taxpayerId, actingAgentId)
     const endpoint = annualEndpoint(source.sourceType, taxpayer.nino, businessId, taxYear)

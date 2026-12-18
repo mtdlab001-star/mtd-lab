@@ -7,7 +7,10 @@ export const YEAR_END_REVIEW_SECTIONS = [
   'employment',
 ] as const
 
+type Business = { business_id?: string | null; raw?: Record<string, unknown> | null }
+
 type Obligation = {
+  business_id?: string | null
   period_start?: string | null
   period_end?: string | null
   status?: string | null
@@ -41,18 +44,18 @@ function periodIsDue(periodEnd:string|null|undefined,now:Date){
 
 export function yearEndFinalisationStatus({
   taxYear,
-  businessCount,
+  businesses,
   obligations,
   reviews,
   now=new Date(),
 }:{
   taxYear:string
-  businessCount:number
+  businesses:Business[]
   obligations:Obligation[]
   reviews:Review[]
   now?:Date
 }){
-  const yearObligations=obligations.filter(row=>taxYearFromDate(String(row.period_start||''))===taxYear)
+  const yearObligations=obligations.filter(row=>taxYearFromDate(String(row.period_end||''))===taxYear)
   const openObligations=yearObligations.filter(row=>String(row.status||'').toLowerCase()==='open')
   const openCount=openObligations.length
   const dueCount=openObligations.filter(row=>periodIsDue(row.period_end,now)).length
@@ -62,11 +65,33 @@ export function yearEndFinalisationStatus({
     ['reviewed','not_applicable'].includes(reviewMap.get(section)||'')
   ).length
   const ended=taxYearHasEnded(taxYear,now)
-  const incomeSourcesReady=businessCount>0
-  const quarterlyReady=yearObligations.length>0&&openCount===0
+  const yearStart=Number(taxYear.slice(0,4))
+  const date=(business:Business,keys:string[])=>keys.map(key=>business.raw?.[key]).find((value):value is string=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value))
+  const relevant=businesses.filter(b=>{
+    const start=date(b,['commencementDate','startDate','businessStartDate','incomeSourceStartDate'])
+    const end=date(b,['cessationDate','endDate','businessEndDate','incomeSourceEndDate'])
+    return (!start||start<=`${yearStart+1}-04-05`)&&(!end||end>=`${yearStart}-04-01`)
+  })
+  const ids=new Set(relevant.map(b=>String(b.business_id||'').trim()))
+  const incomeSourcesReady=ids.size>0&&!ids.has('')
+  const missingBusinessIds=[...ids].filter(id=>!yearObligations.some(row=>row.business_id===id))
+  const unknownObligations=yearObligations.filter(row=>!ids.has(String(row.business_id||''))||!['open','fulfilled'].includes(String(row.status||'').toLowerCase()))
+  // The standard and calendar-quarter end dates differ. For a full-year source,
+  // a single fulfilled row is insufficient: require all four distinct periods.
+  // Lifecycle-limited sources rely on the retrieved obligation schedule.
+  const incompleteBusinessIds=ended?relevant.filter(b=>{
+    const start=date(b,['commencementDate','startDate','businessStartDate','incomeSourceStartDate'])
+    const end=date(b,['cessationDate','endDate','businessEndDate','incomeSourceEndDate'])
+    if((start&&start>`${yearStart}-04-01`)||(end&&end<`${yearStart+1}-04-05`))return false
+    const ends=new Set(yearObligations.filter(row=>row.business_id===b.business_id).map(row=>row.period_end))
+    const standard=[`${yearStart}-07-05`,`${yearStart}-10-05`,`${yearStart+1}-01-05`,`${yearStart+1}-04-05`]
+    const calendar=[`${yearStart}-06-30`,`${yearStart}-09-30`,`${yearStart}-12-31`,`${yearStart+1}-03-31`]
+    return !standard.every(d=>ends.has(d))&&!calendar.every(d=>ends.has(d))
+  }).map(b=>String(b.business_id||'')):[]
+  const quarterlyReady=incomeSourcesReady&&incompleteBusinessIds.length===0&&missingBusinessIds.length===0&&unknownObligations.length===0&&yearObligations.length>0&&openCount===0
   const reviewComplete=completedReviewCount===YEAR_END_REVIEW_SECTIONS.length
   const quarterlyBlocker=!quarterlyReady
-    ? yearObligations.length===0||dueCount>0
+    ? !incomeSourcesReady||missingBusinessIds.length>0||incompleteBusinessIds.length>0||unknownObligations.length>0||yearObligations.length===0||dueCount>0
       ? 'Due or missing quarterly obligations remain'
       : 'Future quarterly obligations are not due yet'
     : null
@@ -89,5 +114,8 @@ export function yearEndFinalisationStatus({
     dueCount,
     notDueYetCount,
     completedReviewCount,
+    missingBusinessIds,
+    incompleteBusinessIds,
+    unknownObligationCount:unknownObligations.length,
   }
 }

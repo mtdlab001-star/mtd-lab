@@ -36,7 +36,7 @@ export async function POST(req:Request){
     const {data:taxpayer,error}=await db.from('taxpayers').select('nino').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle()
     if(error||!taxpayer?.nino)throw new Error('The taxpayer is not available in this accounting workspace or has no NINO.')
     const accessToken=await getValidHmrcAccessToken(taxpayerId)
-    const fraud=buildFraudHeaders(req,form,taxpayerId)
+    const fraud=buildFraudHeaders(req,form,workspace.username)
     if(fraud.missing.length)throw new Error(`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`)
     const response=await fetch(`${hmrcApiBase}/individuals/self-assessment-test-support/business/${encodeURIComponent(taxpayer.nino)}`,{
       method:'POST',
