@@ -19,6 +19,23 @@ type Review = {
   status?: string | null
 }
 
+type CalculationEvidence = {
+  calculation_id?: string | null
+  acting_agent_id?: string | null
+  created_at?: string | null
+  request_summary?: { calculationType?: string | null } | null
+}
+
+export function finalDeclarationCalculationReady(trigger:CalculationEvidence|null,retrieval:CalculationEvidence|null,calculationId:string,actingAgentId:string|null){
+  const triggerTime=Date.parse(String(trigger?.created_at||''))
+  const retrievalTime=Date.parse(String(retrieval?.created_at||''))
+  return Boolean(calculationId&&trigger?.request_summary?.calculationType==='intent-to-finalise'
+    &&trigger.calculation_id===calculationId&&retrieval?.calculation_id===calculationId
+    &&String(trigger.acting_agent_id||'')===String(actingAgentId||'')
+    &&String(retrieval.acting_agent_id||'')===String(actingAgentId||'')
+    &&Number.isFinite(triggerTime)&&Number.isFinite(retrievalTime)&&retrievalTime>=triggerTime)
+}
+
 export function taxYearFromDate(value:string){
   const [year,month,day]=String(value||'').split('-').map(Number)
   if(!Number.isFinite(year)||!Number.isFinite(month)||!Number.isFinite(day))return ''
