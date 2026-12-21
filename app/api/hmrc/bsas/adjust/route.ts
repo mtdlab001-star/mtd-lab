@@ -7,6 +7,7 @@ import { buildFraudHeaders } from '@/lib/hmrc-fraud'
 import { isSameOriginRequest } from '@/lib/request-security'
 import { currentWorkspace } from '@/lib/workspace'
 import { taxYearHasEnded } from '@/lib/year-end-finalisation'
+import { validateBsasAdjustmentForm } from '@/lib/bsas-adjustments'
 
 function amount(form:FormData,key:string){const raw=String(form.get(key)||'').trim();if(!raw)return undefined;const n=Number(raw);return Number.isFinite(n)?n:undefined}
 function clean(obj:any):any{if(Array.isArray(obj))return obj.map(clean);if(obj&&typeof obj==='object'){const out:any={};for(const [k,v] of Object.entries(obj)){const c=clean(v);if(c!==undefined&&(typeof c!=='object'||Object.keys(c).length))out[k]=c}return out}return obj}
@@ -20,6 +21,7 @@ export async function POST(req:Request){
  if(!/^20\d{2}-\d{2}$/.test(taxYear)||!calculationId){back.searchParams.set('error','A valid tax year and BSAS calculation ID are required');return NextResponse.redirect(back,303)}
  if(!taxYearHasEnded(taxYear)){back.searchParams.set('error','Accounting adjustment submission is not available until the selected tax year has ended.');return NextResponse.redirect(back,303)}
  if(!['self-employment','uk-property'].includes(type)){back.searchParams.set('error','Unsupported business type');return NextResponse.redirect(back,303)}
+ const formError=validateBsasAdjustmentForm(form,taxYear,type);if(formError){back.searchParams.set('error',formError);return NextResponse.redirect(back,303)}
  if(process.env.HMRC_ENVIRONMENT==='production'&&process.env.HMRC_ALLOW_PRODUCTION_SUBMISSIONS!=='true'){back.searchParams.set('error','Production HMRC submissions are locked until explicitly enabled.');return NextResponse.redirect(back,303)}
  const {data:taxpayer}=await supabaseAdmin().from('taxpayers').select('nino').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle();if(!taxpayer?.nino){back.searchParams.set('error','Taxpayer is not available in this accounting workspace or has no NINO');return NextResponse.redirect(back,303)}
  let token:string;try{token=await getValidHmrcAccessToken(taxpayerId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
