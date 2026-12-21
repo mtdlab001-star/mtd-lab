@@ -16,6 +16,13 @@ Sources checked 21 December 2026:
 
 Verification: `npm test` passed 92/92; `npm run build` passed. `npx tsc --noEmit` fails on pre-existing test imports ending in `.ts` (TS5097); the Next.js build type check passed. No authenticated HMRC sandbox or production call was made.
 
+## Multi-business finalisation guard, 21 December 2026
+
+- The shared year-end gate now requires a business ID for every retrieved HMRC income source and at least one quarterly obligation for each ID in the selected tax year. An open or unknown obligation status blocks finalisation. A fulfilled obligation for one business can no longer hide a missing second business.
+- The end-of-year page, calculation page, intent-to-finalise route and Final Declaration route use the same source-aware check. Both server routes refuse to proceed if their readiness queries fail.
+- Regression cases cover a missing second source, unidentified source/obligation and unknown status. Local `npm test` passed 95/95 and `npm run build` passed. These are code checks, not HMRC sandbox acceptance evidence.
+- [HMRC's end-to-end guidance](https://developer.service.hmrc.gov.uk/guides/income-tax-mtd-end-to-end-service-guide/documentation/how-to-integrate.html) requires quarterly updates for each mandated business income source. Some ceased or exceptional sources may have no obligation in the chosen year; the conservative gate blocks those cases pending HMRC synchronisation and explicit handling, rather than assuming completion.
+
 ## Still outstanding before any production approval
 
 - Confirm subscription/access to each required HMRC API version and run stateful sandbox scenarios for the exact annual, tax-liability and Other Income request/response schemas. The release notice alone is not endpoint acceptance evidence.
@@ -24,4 +31,4 @@ Verification: `npm test` passed 92/92; `npm run build` passed. `npx tsc --noEmit
 - Review Self Assessment Accounts v4 revenue amendments and HMRC corrections, plus Calculations v9 metadata for post-finalisation amendments. No Self Assessment Accounts route was found under `app/api/hmrc` in this checkout.
 - Review BSAS v7 and Business Income Source Summary v3 sandbox changes, including the removal of `residentialFinancialCostAmount`; do not mislabel sandbox-only functionality as production.
 - Check HMRC's published retirement schedule for Capital Gains v2 and Reliefs v2 and deprecation of Calculations v8. The email did not give dates.
-- Complete the broader previously approved P0/P1 audit remediation, regression evidence and separate draft PR. Merging, production configuration, deployment and live filing require distinct approval.
+- Complete the broader previously approved P0/P1 audit remediation and sandbox evidence in this draft PR. Merging, production configuration, deployment and live filing remain separate decisions.
