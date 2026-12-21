@@ -26,12 +26,13 @@ export async function POST(req:Request){
  if(process.env.HMRC_ENVIRONMENT==='production'&&taxpayer.mtd_signup_status!=='signed_up'){back.searchParams.set('error','Confirm that this client is signed up for MTD before production filing.');return NextResponse.redirect(back,303)}
  if(actingAgentId){const allowed=await agentCan(taxpayerId,actingAgentId,'can_submit_final_declaration');if(!allowed){back.searchParams.set('error','The selected agent is not currently authorised to submit the Final Declaration for this taxpayer.');return NextResponse.redirect(back,303)}const {data:relationship}=await db.from('mtd_submission_audit').select('status,request_summary').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).eq('acting_agent_id',actingAgentId).eq('event_type','agent_relationship_check').order('created_at',{ascending:false}).limit(1).maybeSingle();if(relationship?.status!=='accepted'||relationship?.request_summary?.agentType!=='main'){back.searchParams.set('error','Only an agent with a current HMRC main-agent relationship check can submit the Final Declaration.');return NextResponse.redirect(back,303)}}
  const period=taxYearPeriod(taxYear)
- const [{count:businessCount},{data:obligations},{data:reviews}]=await Promise.all([
-  db.from('hmrc_businesses').select('id',{count:'exact',head:true}).eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId),
-  db.from('hmrc_obligations').select('period_start,period_end,status').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).gte('period_start',period.from).lte('period_end',period.to),
+ const [{data:businesses,error:businessError},{data:obligations,error:obligationsError},{data:reviews,error:reviewsError}]=await Promise.all([
+  db.from('hmrc_businesses').select('business_id').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId),
+  db.from('hmrc_obligations').select('business_id,period_start,period_end,status').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).gte('period_start',period.from).lte('period_end',period.to),
   db.from('mtd_year_end_reviews').select('section,status').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).eq('tax_year',taxYear),
  ])
- const readiness=yearEndFinalisationStatus({taxYear,businessCount:businessCount||0,obligations:obligations||[],reviews:reviews||[]})
+ if(businessError||obligationsError||reviewsError){back.searchParams.set('error','Year end readiness could not be verified. Synchronise HMRC and try again.');return NextResponse.redirect(back,303)}
+ const readiness=yearEndFinalisationStatus({taxYear,businessIds:(businesses||[]).map(row=>row.business_id),obligations:obligations||[],reviews:reviews||[]})
  if(!readiness.canFinalise){back.searchParams.set('error',`Final Declaration is blocked: ${readiness.blockers.join('. ')}.`);return NextResponse.redirect(back,303)}
  let token:string;try{token=await getHmrcAccessTokenForActingCapacity(taxpayerId,actingAgentId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
  const fraud=buildFraudHeaders(req,form,taxpayerId);if(fraud.missing.length){back.searchParams.set('error',`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`);return NextResponse.redirect(back,303)}
