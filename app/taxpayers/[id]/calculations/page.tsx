@@ -20,10 +20,10 @@ export default async function CalculationsPage({params,searchParams}:{params:Pro
   const qs=await searchParams
   const workspace=await currentWorkspace();if(!workspace)redirect('/login')
   const db=supabaseAdmin()
-  const [{data:taxpayer},{count:businessCount},{data:obligations},{data:submissions},{data:agentRows},{data:relationshipRows}]=await Promise.all([
+  const [{data:taxpayer},{data:businesses,error:businessError},{data:obligations,error:obligationsError},{data:submissions},{data:agentRows},{data:relationshipRows}]=await Promise.all([
     db.from('taxpayers').select('display_name,nino').eq('id',id).eq('firm_id',workspace.firmId).maybeSingle(),
-    db.from('hmrc_businesses').select('id',{count:'exact',head:true}).eq('taxpayer_id',id).eq('firm_id',workspace.firmId),
-    db.from('hmrc_obligations').select('period_start,period_end,status').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).gte('period_start','2025-04-06'),
+    db.from('hmrc_businesses').select('business_id').eq('taxpayer_id',id).eq('firm_id',workspace.firmId),
+    db.from('hmrc_obligations').select('business_id,period_start,period_end,status').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).gte('period_start','2025-04-06'),
     db.from('hmrc_quarterly_submissions').select('tax_year,status').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('status','submitted'),
     db.from('mtd_agent_authorisations').select('agent_id,expires_at').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('status','authorised').eq('can_submit_final_declaration',true),
     db.from('mtd_submission_audit').select('acting_agent_id,status,request_summary,created_at').eq('taxpayer_id',id).eq('firm_id',workspace.firmId).eq('event_type','agent_relationship_check').order('created_at',{ascending:false})
@@ -56,7 +56,8 @@ export default async function CalculationsPage({params,searchParams}:{params:Pro
   const totalTaxDeducted=findNumber(result,['totalTaxDeducted','taxDeductedAtSource','totalTaxPaid'])
   const allowances=findNumber(result,['totalAllowancesAndDeductions','allowancesAllocated','personalAllowance'])
   const messages=result?collectMessages(result).slice(0,8):[]
-  const readiness=yearEndFinalisationStatus({taxYear:selected,businessCount:businessCount||0,obligations:obligations||[],reviews:reviews||[]})
+  const readiness=yearEndFinalisationStatus({taxYear:selected,businessIds:(businesses||[]).map((row:any)=>row.business_id),obligations:obligations||[],reviews:reviews||[]})
+  if(businessError||obligationsError){readiness.canFinalise=false;readiness.blockers.push('HMRC readiness data could not be loaded')}
   const hasSandboxValues=sandboxSignal(result)
   const winterFuelCharge=winterFuelPaymentCharge(result)
 
