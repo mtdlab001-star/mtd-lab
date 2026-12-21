@@ -1,4 +1,4 @@
-import { hmrcOtherIncomeAcceptHeader } from '@/lib/hmrc-api-versions'
+import { hmrcOtherIncomeAcceptHeader, hmrcOtherIncomeV3Enabled } from '@/lib/hmrc-api-versions'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { hmrcApiBase } from '@/lib/hmrc'
@@ -18,9 +18,7 @@ export async function POST(req:Request){
  if(!taxYearHasEnded(taxYear)){back.searchParams.set('error','HMRC Other Income changes are locked until the selected tax year has ended.');return NextResponse.redirect(back,303)}
  if(process.env.HMRC_ENVIRONMENT==='production'&&process.env.HMRC_ALLOW_PRODUCTION_SUBMISSIONS!=='true'){back.searchParams.set('error','Production HMRC submissions are locked until explicitly enabled.');return NextResponse.redirect(back,303)}
  const is2026On=Number(taxYear.slice(0,4))>=2026
- if(is2026On&&process.env.HMRC_ENVIRONMENT==='production'){back.searchParams.set('error','Other Income v3 is currently sandbox only. Production access remains blocked.');return NextResponse.redirect(back,303)}
- const v3Enabled=process.env.HMRC_OTHER_INCOME_V3_ENABLED==='true'
- if(is2026On&&!v3Enabled){back.searchParams.set('error','HMRC Other Income changes for 2026-27 are not enabled in MTD Lab yet.');return NextResponse.redirect(back,303)}
+ if(is2026On&&!hmrcOtherIncomeV3Enabled()){back.searchParams.set('error','Other Income v3 is not enabled for this environment.');return NextResponse.redirect(back,303)}
  const {data:taxpayer}=await supabaseAdmin().from('taxpayers').select('nino').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle();if(!taxpayer?.nino){back.searchParams.set('error','Taxpayer is not available in this accounting workspace or has no NINO');return NextResponse.redirect(back,303)}
  let token:string;try{token=await getValidHmrcAccessToken(taxpayerId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
  const fraud=buildFraudHeaders(req,form,taxpayerId);if(fraud.missing.length){back.searchParams.set('error',`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`);return NextResponse.redirect(back,303)}

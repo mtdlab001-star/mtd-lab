@@ -1,5 +1,5 @@
 import { hmrcAcceptHeader } from '@/lib/hmrc-api-versions'
-import { assertSandboxFeature, compatibilityAmount } from '@/lib/hmrc-compatibility'
+import { assertDecember2026Feature, compatibilityAmount } from '@/lib/hmrc-compatibility'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { hmrcApiBase } from '@/lib/hmrc'
@@ -22,7 +22,7 @@ export async function POST(req:Request){
  if(!taxYearHasEnded(taxYear)){back.searchParams.set('error','Tax liability adjustments can be prepared now, but HMRC submission is locked until the selected tax year has ended.');return NextResponse.redirect(back,303)}
  if(process.env.HMRC_ENVIRONMENT==='production'&&process.env.HMRC_ALLOW_PRODUCTION_SUBMISSIONS!=='true'){back.searchParams.set('error','Production HMRC submissions are locked until explicitly enabled.');return NextResponse.redirect(back,303)}
  let refunded:number|undefined
- try{refunded=compatibilityAmount(form.get('taxRefundedOrSetOff'),'Tax refunded or set off');assertSandboxFeature('Tax refunded or set off',refunded!==undefined);if(refunded!==undefined&&Number(taxYear.slice(0,4))<2026)throw new Error('Tax refunded or set off requires tax year 2026 to 2027 onwards.')}catch(e:any){back.searchParams.set('error',e.message);return NextResponse.redirect(back,303)}
+ try{refunded=compatibilityAmount(form.get('taxRefundedOrSetOff'),'Tax refunded or set off');assertDecember2026Feature('Tax refunded or set off',refunded!==undefined);if(refunded!==undefined&&Number(taxYear.slice(0,4))<2026)throw new Error('Tax refunded or set off requires tax year 2026 to 2027 onwards.')}catch(e:any){back.searchParams.set('error',e.message);return NextResponse.redirect(back,303)}
  const payload=clean({carryBackLossesDecrease:{incomeTax:amount(form,'incomeTax'),class4:amount(form,'class4'),capitalGainsTax:amount(form,'capitalGainsTax')},taxRefundedOrSetOff:{amount:refunded}})
  const cb=payload.carryBackLossesDecrease||{};if(Object.keys(cb).length===0)delete payload.carryBackLossesDecrease;if(payload.taxRefundedOrSetOff&&Object.keys(payload.taxRefundedOrSetOff).length===0)delete payload.taxRefundedOrSetOff
  if(Object.keys(payload).length===0){back.searchParams.set('error','Enter at least one tax liability adjustment');return NextResponse.redirect(back,303)}

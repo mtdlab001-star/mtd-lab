@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import vm from 'node:vm'
-import { annualCompatibilityPatch, annualEndpoint, assertSandboxFeature, compatibilityAmount, mergeAnnualCompatibility, validAnnualTaxYear, winterFuelPaymentCharge } from '../lib/hmrc-compatibility.ts'
+import { annualCompatibilityPatch, annualEndpoint, assertDecember2026Feature, compatibilityAmount, december2026FeatureEnabled, mergeAnnualCompatibility, validAnnualTaxYear, winterFuelPaymentCharge } from '../lib/hmrc-compatibility.ts'
 import { HMRC_API_VERSIONS, hmrcApiVersionSnapshot, hmrcOtherIncomeAcceptHeader } from '../lib/hmrc-api-versions.ts'
 
 test('annual fields require a consecutive supported tax year and correct source', () => {
@@ -38,10 +38,19 @@ test('incompatible trading or property income allowances block merged annual PUT
   assert.throws(() => mergeAnnualCompatibility({ ukProperty: { allowances: { propertyIncomeAllowance: 0 } } }, annualCompatibilityPatch('uk-property', '2026-27', '', '20'), 'uk-property'))
   assert.throws(() => mergeAnnualCompatibility([], {}, 'self-employment'))
 })
-test('sandbox feature guard blocks production including an explicit zero amount', () => {
-  assert.throws(() => assertSandboxFeature('Allowance', true, 'production'))
-  assert.doesNotThrow(() => assertSandboxFeature('Allowance', false, 'production'))
-  assert.doesNotThrow(() => assertSandboxFeature('Allowance', true, 'sandbox'))
+test('December features remain locked in production until separately approved, including zero', () => {
+  const flag = process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED
+  try {
+    delete process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED
+    assert.throws(() => assertDecember2026Feature('Allowance', true, 'production'), /separate/)
+    assert.doesNotThrow(() => assertDecember2026Feature('Allowance', false, 'production'))
+    assert.doesNotThrow(() => assertDecember2026Feature('Allowance', true, 'sandbox'))
+    process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED = 'true'
+    assert.equal(december2026FeatureEnabled('production'), true)
+    assert.doesNotThrow(() => assertDecember2026Feature('Allowance', true, 'production'))
+  } finally {
+    if (flag === undefined) delete process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED; else process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED = flag
+  }
 })
 test('malformed annual sections fail closed rather than constructing a destructive replacement', () => {
   const patch = annualCompatibilityPatch('self-employment', '2026-27', '10', '')
@@ -61,13 +70,17 @@ test('registry includes all current integration families and keeps Calculations 
   assert.equal(HMRC_API_VERSIONS.testSupport, '1.0')
   assert.equal(hmrcApiVersionSnapshot().length, 16)
 })
-test('Other Income v3 cannot be enabled in production by a sandbox flag', () => {
+test('Other Income v3 requires both compatibility approval and API flag in production', () => {
   const environment = process.env.HMRC_ENVIRONMENT
   const flag = process.env.HMRC_OTHER_INCOME_V3_ENABLED
+  const approval = process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED
   try {
+    delete process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED
     process.env.HMRC_OTHER_INCOME_V3_ENABLED = 'true'
     process.env.HMRC_ENVIRONMENT = 'production'
-    assert.throws(() => hmrcOtherIncomeAcceptHeader('2026-27'), /sandbox only/)
+    assert.throws(() => hmrcOtherIncomeAcceptHeader('2026-27'), /approval/)
+    process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED = 'true'
+    assert.equal(hmrcOtherIncomeAcceptHeader('2026-27'), 'application/vnd.hmrc.3.0+json')
     assert.equal(hmrcOtherIncomeAcceptHeader('2025-26'), 'application/vnd.hmrc.2.0+json')
     process.env.HMRC_ENVIRONMENT = 'sandbox'
     assert.equal(hmrcOtherIncomeAcceptHeader('2026-27'), 'application/vnd.hmrc.3.0+json')
@@ -76,6 +89,7 @@ test('Other Income v3 cannot be enabled in production by a sandbox flag', () => 
   } finally {
     if (environment === undefined) delete process.env.HMRC_ENVIRONMENT; else process.env.HMRC_ENVIRONMENT = environment
     if (flag === undefined) delete process.env.HMRC_OTHER_INCOME_V3_ENABLED; else process.env.HMRC_OTHER_INCOME_V3_ENABLED = flag
+    if (approval === undefined) delete process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED; else process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED = approval
   }
 })
 
@@ -105,7 +119,7 @@ async function annualRequest(options: { action?: string; environment?: string; e
     '@/lib/hmrc': { hmrcApiBase: 'https://test-api.service.hmrc.gov.uk' },
     '@/lib/hmrc-api-versions': { hmrcAcceptHeader: () => 'application/vnd.hmrc.5.0+json' },
     '@/lib/year-end-finalisation': { taxYearHasEnded: () => options.ended !== false },
-    '@/lib/hmrc-compatibility': { annualCompatibilityPatch, annualEndpoint, mergeAnnualCompatibility, assertSandboxFeature: (feature: string, supplied: boolean) => assertSandboxFeature(feature, supplied, options.environment || 'sandbox') },
+    '@/lib/hmrc-compatibility': { annualCompatibilityPatch, annualEndpoint, mergeAnnualCompatibility, assertDecember2026Feature: (feature: string, supplied: boolean) => assertDecember2026Feature(feature, supplied, options.environment || 'sandbox') },
     '@/lib/hmrc-production': { productionSubmissionBlocker: () => options.environment === 'production' ? 'Production filing is locked.' : null },
   }
   const exports: any = {}

@@ -1,4 +1,4 @@
-import { hmrcOtherIncomeAcceptHeader } from '@/lib/hmrc-api-versions'
+import { hmrcOtherIncomeAcceptHeader, hmrcOtherIncomeV3Enabled } from '@/lib/hmrc-api-versions'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { hmrcApiBase } from '@/lib/hmrc'
@@ -23,9 +23,8 @@ export async function POST(req:Request){
  if(!taxYearHasEnded(taxYear)){back.searchParams.set('error','Other Income can be prepared now, but HMRC submission is locked until the selected tax year has ended.');return NextResponse.redirect(back,303)}
  if(process.env.HMRC_ENVIRONMENT==='production'&&process.env.HMRC_ALLOW_PRODUCTION_SUBMISSIONS!=='true'){back.searchParams.set('error','Production HMRC submissions are locked until explicitly enabled.');return NextResponse.redirect(back,303)}
  const is2026On=taxYearStart(taxYear)>=2026
- if(is2026On&&process.env.HMRC_ENVIRONMENT==='production'){back.searchParams.set('error','Other Income v3 is currently sandbox only. Production access remains blocked.');return NextResponse.redirect(back,303)}
- const v3Enabled=process.env.HMRC_OTHER_INCOME_V3_ENABLED==='true'
- if(is2026On&&!v3Enabled){back.searchParams.set('error','HMRC Other Income submission for 2026-27 is not enabled in MTD Lab yet. Preparation remains available.');return NextResponse.redirect(back,303)}
+ const v3Enabled=hmrcOtherIncomeV3Enabled()
+ if(is2026On&&!v3Enabled){back.searchParams.set('error','HMRC Other Income v3 is not enabled for this environment. Preparation remains available.');return NextResponse.redirect(back,303)}
  const payload:any={}
  const postAmount=num(form,'postCessationAmount');const postTaxYear=text(form,'postCessationTaxYear')
  if(postAmount!==undefined||postTaxYear){if(postAmount===undefined||!postTaxYear){back.searchParams.set('error','Post cessation receipts require both amount and tax year to be taxed.');return NextResponse.redirect(back,303)}payload.postCessationReceipts=[clean({customerReference:text(form,'postCustomerReference'),businessName:text(form,'postBusinessName'),dateBusinessCeased:text(form,'dateBusinessCeased'),businessDescription:text(form,'businessDescription'),incomeSource:text(form,'postIncomeSource'),amount:postAmount,taxYearIncomeToBeTaxed:postTaxYear})]}

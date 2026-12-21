@@ -1,4 +1,4 @@
-import { hmrcOtherIncomeAcceptHeader } from '@/lib/hmrc-api-versions'
+import { hmrcOtherIncomeAcceptHeader, hmrcOtherIncomeV3Enabled } from '@/lib/hmrc-api-versions'
 import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
 import { hmrcApiBase } from '@/lib/hmrc'
@@ -17,9 +17,7 @@ async function handle(req:Request,source:URLSearchParams|FormData){
  const back=new URL(`/taxpayers/${encodeURIComponent(taxpayerId)}/end-of-year/other-income`,req.url);back.searchParams.set('taxYear',taxYear)
  if(!/^20\d{2}-\d{2}$/.test(taxYear)){back.searchParams.set('error','Select a valid HMRC tax year');return NextResponse.redirect(back,303)}
  const is2026On=Number(taxYear.slice(0,4))>=2026
- if(is2026On&&process.env.HMRC_ENVIRONMENT==='production'){back.searchParams.set('error','Other Income v3 is currently sandbox only. Production access remains blocked.');return NextResponse.redirect(back,303)}
- const v3Enabled=process.env.HMRC_OTHER_INCOME_V3_ENABLED==='true'
- if(is2026On&&!v3Enabled){back.searchParams.set('error','HMRC Other Income retrieval for 2026-27 is not enabled in MTD Lab yet.');return NextResponse.redirect(back,303)}
+ if(is2026On&&!hmrcOtherIncomeV3Enabled()){back.searchParams.set('error','Other Income v3 is not enabled for this environment.');return NextResponse.redirect(back,303)}
  const db=supabaseAdmin();const {data:taxpayer}=await db.from('taxpayers').select('nino').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle();if(!taxpayer?.nino){back.searchParams.set('error','Taxpayer is not available in this accounting workspace or has no NINO');return NextResponse.redirect(back,303)}
  let token:string;try{token=await getValidHmrcAccessToken(taxpayerId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
  const fraud=buildFraudHeaders(req,asFormData(source),taxpayerId);if(fraud.missing.length){back.searchParams.set('error',`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`);return NextResponse.redirect(back,303)}
