@@ -53,7 +53,7 @@ export async function POST(req:Request){
   const current=await fetch(endpoint,{headers,cache:'no-store'})
   let existing:any={}
   if(current.ok){existing=await current.json();if(!existing||typeof existing!=='object'||Array.isArray(existing))throw new Error('HMRC returned an unexpected Other Income record; no changes were sent.')}
-  else if(current.status!==404){const detail=await current.text();throw new Error(`Could not verify existing HMRC Other Income (HTTP ${current.status}). No changes were sent. ${detail.slice(0,200)}`)}
+  else if(current.status!==404)throw new Error(`Could not verify existing HMRC Other Income (HTTP ${current.status}). No changes were sent.`)
   const completePayload=preserveOtherIncome(existing,payload)
   const recordError=validateOtherIncomeRecord(completePayload);if(recordError)throw new Error(`${recordError} No changes were sent.`)
   const res=await fetch(endpoint,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(completePayload),cache:'no-store'})
