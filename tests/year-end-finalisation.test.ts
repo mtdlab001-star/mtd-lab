@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { YEAR_END_REVIEW_SECTIONS, taxYearHasEnded, yearEndFinalisationStatus } from '../lib/year-end-finalisation.ts'
+import { YEAR_END_REVIEW_SECTIONS, finalDeclarationCalculationReady, taxYearHasEnded, yearEndFinalisationStatus } from '../lib/year-end-finalisation.ts'
 
 const completedReviews=YEAR_END_REVIEW_SECTIONS.map(section=>({section,status:'reviewed'}))
 const fulfilledObligations=[
@@ -105,6 +105,17 @@ test('unknown obligation status blocks finalisation even if all other periods ar
   assert.equal(result.canFinalise,false)
 })
 
+test('final declaration requires the latest accepted intent-to-finalise calculation retrieved for the same actor',()=>{
+  const trigger={calculation_id:'final-123',acting_agent_id:'agent-1',created_at:'2027-04-06T10:00:00Z',request_summary:{calculationType:'intent-to-finalise'}}
+  const retrieval={calculation_id:'final-123',acting_agent_id:'agent-1',created_at:'2027-04-06T10:01:00Z'}
+  assert.equal(finalDeclarationCalculationReady(trigger,retrieval,'final-123','agent-1'),true)
+  assert.equal(finalDeclarationCalculationReady(trigger,retrieval,'different','agent-1'),false)
+  assert.equal(finalDeclarationCalculationReady(trigger,retrieval,'final-123',null),false)
+  assert.equal(finalDeclarationCalculationReady({...trigger,request_summary:{calculationType:'in-year'}},retrieval,'final-123','agent-1'),false)
+  assert.equal(finalDeclarationCalculationReady(trigger,{...retrieval,created_at:'2027-04-06T09:59:00Z'},'final-123','agent-1'),false)
+  assert.equal(finalDeclarationCalculationReady(trigger,null,'final-123','agent-1'),false)
+})
+
 test('intent to finalise and Final Declaration routes enforce the shared server gate',()=>{
   const trigger=readFileSync('app/api/hmrc/calculations/trigger/route.ts','utf8')
   const declaration=readFileSync('app/api/hmrc/calculations/final-declaration/route.ts','utf8')
@@ -118,6 +129,7 @@ test('intent to finalise and Final Declaration routes enforce the shared server 
   assert.match(trigger,/\.gte\('period_start',period\.from\)\.lte\('period_end',period\.to\)/)
 
   assert.match(declaration,/yearEndFinalisationStatus/)
+  assert.match(declaration,/finalDeclarationCalculationReady\(trigger,retrieval,calculationId,actingAgentId\)/)
   assert.match(declaration,/if\(!readiness\.canFinalise\)/)
   assert.match(declaration,/select\('business_id,period_start,period_end,status'\)/)
   assert.match(declaration,/\.gte\('period_start',period\.from\)\.lte\('period_end',period\.to\)/)
