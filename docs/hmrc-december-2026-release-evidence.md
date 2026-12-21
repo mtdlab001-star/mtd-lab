@@ -27,7 +27,19 @@ Verification: `npm test` passed 92/92; `npm run build` passed. `npx tsc --noEmit
 ## Still outstanding before any production approval
 
 - Confirm subscription/access to each required HMRC API version and run stateful sandbox scenarios for the exact annual, tax-liability and Other Income request/response schemas. The release notice alone is not endpoint acceptance evidence.
-- Review Other Income v3 field-level schema and mapping, especially the new additional-income, expense and tax-taken-off fields and removed business receipts. Do not enable the production gate until the payload has been independently validated.
+- Run authenticated Other Income v3 sandbox request/response scenarios, including the new additional-income, expense and tax-taken-off fields and removed business receipts. Do not enable the production gate based on local schema checks alone.
+- Add or verify Capital Gains v3 incorporation-relief claims and the removed `nonStandardGains` field. No Capital Gains Income route was found under `app/api/hmrc` in this checkout.
+- Review Self Assessment Accounts v4 revenue amendments and HMRC corrections, plus Calculations v9 metadata for post-finalisation amendments. No Self Assessment Accounts route was found under `app/api/hmrc` in this checkout.
+- Review BSAS v7 and Business Income Source Summary v3 sandbox changes, including the removal of `residentialFinancialCostAmount`; do not mislabel sandbox-only functionality as production.
+- Check HMRC's published retirement schedule for Capital Gains v2 and Reliefs v2 and deprecation of Calculations v8. The email did not give dates.
+- Complete the broader previously approved P0/P1 audit remediation and sandbox evidence in this draft PR. Merging, production configuration, deployment and live filing remain separate decisions.
+
+## Other Income v3 schema review, 21 December 2026
+
+- Compared the 2026-27 request and retrieval schemas and HMRC's rule validator in [HMRC's source repository](https://github.com/hmrc/individuals-other-income-api/tree/main/resources/public/api/conf/3.0/schemas). The current form's eight additional-income categories and pre-owned-asset fields map to the published schema; business receipts are excluded for 2026-27 onwards.
+- Corrected the Additional Income input guard: `amountBeforeTax` is required and `taxDeducted` must not exceed it. Invalid, negative, over-precision or out-of-range monetary input now stops before an HMRC call, instead of being silently omitted.
+- The PUT route retrieves the current HMRC record immediately before writing and copies across untouched categories, omitting response-only `submittedOn`. Nested Additional Income categories and untouched properties are retained. It refuses to overwrite a populated array category from the single-entry form because the entry to amend cannot be identified. A failed GET (except a missing record), unexpected response or invalid merged breakdown stops the PUT.
+- Local verification: `npm test` passed 101/101; `npm run build` passed. This is schema and local regression evidence only. No authenticated stateful sandbox acceptance, production subscription or filing has been verified. The 2026-27 tax year has not ended, so the submission route remains locked even if the compatibility flag is enabled.
 - Add or verify Capital Gains v3 incorporation-relief claims and the removed `nonStandardGains` field. No Capital Gains Income route was found under `app/api/hmrc` in this checkout.
 - Review Self Assessment Accounts v4 revenue amendments and HMRC corrections, plus Calculations v9 metadata for post-finalisation amendments. No Self Assessment Accounts route was found under `app/api/hmrc` in this checkout.
 - Review BSAS v7 and Business Income Source Summary v3 sandbox changes, including the removal of `residentialFinancialCostAmount`; do not mislabel sandbox-only functionality as production.
