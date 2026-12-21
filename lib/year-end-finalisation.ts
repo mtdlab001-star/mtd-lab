@@ -8,6 +8,7 @@ export const YEAR_END_REVIEW_SECTIONS = [
 ] as const
 
 type Obligation = {
+  business_id?: string | null
   period_start?: string | null
   period_end?: string | null
   status?: string | null
@@ -41,19 +42,23 @@ function periodIsDue(periodEnd:string|null|undefined,now:Date){
 
 export function yearEndFinalisationStatus({
   taxYear,
-  businessCount,
+  businessIds,
   obligations,
   reviews,
   now=new Date(),
 }:{
   taxYear:string
-  businessCount:number
+  businessIds:string[]
   obligations:Obligation[]
   reviews:Review[]
   now?:Date
 }){
   const yearObligations=obligations.filter(row=>taxYearFromDate(String(row.period_start||''))===taxYear)
-  const openObligations=yearObligations.filter(row=>String(row.status||'').toLowerCase()==='open')
+  const sourceIds=new Set(businessIds.map(id=>String(id||'').trim()).filter(Boolean))
+  const coveredIds=new Set(yearObligations.map(row=>String(row.business_id||'').trim()).filter(Boolean))
+  const missingSourceCount=[...sourceIds].filter(id=>!coveredIds.has(id)).length
+  const unidentifiedSourceCount=businessIds.length-sourceIds.size
+  const openObligations=yearObligations.filter(row=>String(row.status||'').toLowerCase()!=='fulfilled')
   const openCount=openObligations.length
   const dueCount=openObligations.filter(row=>periodIsDue(row.period_end,now)).length
   const notDueYetCount=openCount-dueCount
@@ -62,17 +67,17 @@ export function yearEndFinalisationStatus({
     ['reviewed','not_applicable'].includes(reviewMap.get(section)||'')
   ).length
   const ended=taxYearHasEnded(taxYear,now)
-  const incomeSourcesReady=businessCount>0
-  const quarterlyReady=yearObligations.length>0&&openCount===0
+  const incomeSourcesReady=businessIds.length>0&&unidentifiedSourceCount===0
+  const quarterlyReady=incomeSourcesReady&&missingSourceCount===0&&yearObligations.length>0&&openCount===0
   const reviewComplete=completedReviewCount===YEAR_END_REVIEW_SECTIONS.length
   const quarterlyBlocker=!quarterlyReady
-    ? yearObligations.length===0||dueCount>0
+    ? yearObligations.length===0||missingSourceCount>0||dueCount>0
       ? 'Due or missing quarterly obligations remain'
       : 'Future quarterly obligations are not due yet'
     : null
   const blockers=[
     !ended?'Tax year has not ended':null,
-    !incomeSourcesReady?'No HMRC income sources found':null,
+    !incomeSourcesReady?'HMRC income sources are missing identifiers or have not been retrieved':null,
     quarterlyBlocker,
     !reviewComplete?'Year end schedules have not all been reviewed':null,
   ].filter((value):value is string=>Boolean(value))
@@ -85,6 +90,7 @@ export function yearEndFinalisationStatus({
     quarterlyReady,
     reviewComplete,
     yearObligationCount:yearObligations.length,
+    missingSourceCount,
     openCount,
     dueCount,
     notDueYetCount,
