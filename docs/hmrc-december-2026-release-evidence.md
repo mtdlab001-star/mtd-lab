@@ -30,7 +30,7 @@ Verification: `npm test` passed 92/92; `npm run build` passed. `npx tsc --noEmit
 - Run authenticated Other Income v3 sandbox request/response scenarios, including the new additional-income, expense and tax-taken-off fields and removed business receipts. Do not enable the production gate based on local schema checks alone.
 - Add or verify Capital Gains v3 incorporation-relief claims and the removed `nonStandardGains` field. No Capital Gains Income route was found under `app/api/hmrc` in this checkout.
 - Review Self Assessment Accounts v4 revenue amendments and HMRC corrections, plus Calculations v9 metadata for post-finalisation amendments. No Self Assessment Accounts route was found under `app/api/hmrc` in this checkout.
-- Review BSAS v7 and Business Income Source Summary v3 sandbox changes, including the removal of `residentialFinancialCostAmount`; do not mislabel sandbox-only functionality as production.
+- Run BSAS v7 and Business Income Source Summary v3 sandbox scenarios, including adjusted profit/loss and foreign tax paid. UK property `residentialFinancialCost` submission is now blocked for 2026-27 onwards; do not mislabel sandbox-only functionality as production.
 - Check HMRC's published retirement schedule for Capital Gains v2 and Reliefs v2 and deprecation of Calculations v8. The email did not give dates.
 - Complete the broader previously approved P0/P1 audit remediation and sandbox evidence in this draft PR. Merging, production configuration, deployment and live filing remain separate decisions.
 
@@ -44,4 +44,11 @@ Verification: `npm test` passed 92/92; `npm run build` passed. `npx tsc --noEmit
 - Review Self Assessment Accounts v4 revenue amendments and HMRC corrections, plus Calculations v9 metadata for post-finalisation amendments. No Self Assessment Accounts route was found under `app/api/hmrc` in this checkout.
 - Review BSAS v7 and Business Income Source Summary v3 sandbox changes, including the removal of `residentialFinancialCostAmount`; do not mislabel sandbox-only functionality as production.
 - Check HMRC's published retirement schedule for Capital Gains v2 and Reliefs v2 and deprecation of Calculations v8. The email did not give dates.
+- Complete the broader previously approved P0/P1 audit remediation and sandbox evidence in this draft PR. Merging, production configuration, deployment and live filing remain separate decisions.
+
+## Capital Gains v3 and BSAS v7 review, 21 December 2026
+
+- [HMRC Capital Gains Income v3](https://developer.service.hmrc.gov.uk/api-documentation/docs/api/service/individuals-capital-gains-income-api/3.0) is available in sandbox and production. MTD Lab has no Capital Gains Income route or submission form in this checkout. Incorporation-relief claim codes, removal of `nonStandardGains` and signed `adjustmentAmount` therefore remain an unimplemented journey, not a tested migration. Do not claim Capital Gains v3 support or approval.
+- Compared MTD Lab's BSAS adjustment form with [HMRC's 2026-27 UK property request schema](https://github.com/hmrc/self-assessment-bsas-api/blob/main/resources/public/api/conf/7.0/schemas/submit_uk_property_accounting_adjustments/def4/request.json). HMRC describes `residentialFinancialCost` as deprecated and says submitted values are no longer accepted. The 2026-27 form no longer offers this field, and the server rejects it even if posted manually. Earlier years remain available.
+- The adjustment inputs now reject zero, malformed, over-precision and out-of-range values before HMRC calls, while retaining signed positive and negative adjustments. [HMRC's year-end guide](https://developer.service.hmrc.gov.uk/guides/income-tax-mtd-end-to-end-service-guide/documentation/make-updates-at-tax-year-end.html) says these are deltas, not revised totals, and blank fields use cumulative-update totals. Authenticated sandbox acceptance and verification of the full BSAS trigger/retrieval journey are still outstanding.
 - Complete the broader previously approved P0/P1 audit remediation and sandbox evidence in this draft PR. Merging, production configuration, deployment and live filing remain separate decisions.
