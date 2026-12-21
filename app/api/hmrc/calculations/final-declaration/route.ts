@@ -6,7 +6,7 @@ import { buildFraudHeaders } from '@/lib/hmrc-fraud'
 import { hmrcAcceptHeader } from '@/lib/hmrc-api-versions'
 import { isSameOriginRequest } from '@/lib/request-security'
 import { agentCan } from '@/lib/agent-authorisation'
-import { yearEndFinalisationStatus } from '@/lib/year-end-finalisation'
+import { finalDeclarationCalculationReady, yearEndFinalisationStatus } from '@/lib/year-end-finalisation'
 import { currentWorkspace } from '@/lib/workspace'
 import { productionSubmissionBlocker } from '@/lib/hmrc-production'
 
@@ -34,6 +34,11 @@ export async function POST(req:Request){
  if(businessError||obligationsError||reviewsError){back.searchParams.set('error','Year end readiness could not be verified. Synchronise HMRC and try again.');return NextResponse.redirect(back,303)}
  const readiness=yearEndFinalisationStatus({taxYear,businessIds:(businesses||[]).map(row=>row.business_id),obligations:obligations||[],reviews:reviews||[]})
  if(!readiness.canFinalise){back.searchParams.set('error',`Final Declaration is blocked: ${readiness.blockers.join('. ')}.`);return NextResponse.redirect(back,303)}
+ const [{data:trigger,error:triggerError},{data:retrieval,error:retrievalError}]=await Promise.all([
+  db.from('mtd_submission_audit').select('calculation_id,acting_agent_id,created_at,request_summary').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).eq('tax_year',taxYear).eq('event_type','tax_calculation_trigger').eq('status','accepted').order('created_at',{ascending:false}).limit(1).maybeSingle(),
+  db.from('mtd_submission_audit').select('calculation_id,acting_agent_id,created_at').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).eq('tax_year',taxYear).eq('event_type','tax_calculation_retrieval').eq('status','accepted').eq('calculation_id',calculationId).order('created_at',{ascending:false}).limit(1).maybeSingle(),
+ ])
+ if(triggerError||retrievalError||!finalDeclarationCalculationReady(trigger,retrieval,calculationId,actingAgentId)){back.searchParams.set('error','Retrieve and review the latest accepted intent-to-finalise calculation for this acting capacity before declaring.');return NextResponse.redirect(back,303)}
  let token:string;try{token=await getHmrcAccessTokenForActingCapacity(taxpayerId,actingAgentId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
  const fraud=buildFraudHeaders(req,form,taxpayerId);if(fraud.missing.length){back.searchParams.set('error',`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`);return NextResponse.redirect(back,303)}
  const endpoint=`/individuals/calculations/${encodeURIComponent(taxpayer.nino)}/self-assessment/${encodeURIComponent(taxYear)}/${encodeURIComponent(calculationId)}/final-declaration`
