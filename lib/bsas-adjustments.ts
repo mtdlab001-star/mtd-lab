@@ -25,3 +25,11 @@ export function validateBsasAdjustmentForm(form: FormData, taxYear: string, busi
   }
   return null
 }
+
+export function bsasTriggerMatches(
+  evidence: { calculation_id?: string | null; request_summary?: { businessId?: string; typeOfBusiness?: string } | null } | null,
+  calculationId: string,
+  businessType: string,
+): boolean {
+  return Boolean(evidence?.calculation_id === calculationId && evidence.request_summary?.typeOfBusiness === businessType && evidence.request_summary?.businessId)
+}
