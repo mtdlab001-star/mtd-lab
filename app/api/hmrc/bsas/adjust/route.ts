@@ -7,7 +7,7 @@ import { buildFraudHeaders } from '@/lib/hmrc-fraud'
 import { isSameOriginRequest } from '@/lib/request-security'
 import { currentWorkspace } from '@/lib/workspace'
 import { taxYearHasEnded } from '@/lib/year-end-finalisation'
-import { validateBsasAdjustmentForm } from '@/lib/bsas-adjustments'
+import { bsasTriggerMatches, validateBsasAdjustmentForm } from '@/lib/bsas-adjustments'
 
 function amount(form:FormData,key:string){const raw=String(form.get(key)||'').trim();if(!raw)return undefined;const n=Number(raw);return Number.isFinite(n)?n:undefined}
 function clean(obj:any):any{if(Array.isArray(obj))return obj.map(clean);if(obj&&typeof obj==='object'){const out:any={};for(const [k,v] of Object.entries(obj)){const c=clean(v);if(c!==undefined&&(typeof c!=='object'||Object.keys(c).length))out[k]=c}return out}return obj}
@@ -23,7 +23,13 @@ export async function POST(req:Request){
  if(!['self-employment','uk-property'].includes(type)){back.searchParams.set('error','Unsupported business type');return NextResponse.redirect(back,303)}
  const formError=validateBsasAdjustmentForm(form,taxYear,type);if(formError){back.searchParams.set('error',formError);return NextResponse.redirect(back,303)}
  if(process.env.HMRC_ENVIRONMENT==='production'&&process.env.HMRC_ALLOW_PRODUCTION_SUBMISSIONS!=='true'){back.searchParams.set('error','Production HMRC submissions are locked until explicitly enabled.');return NextResponse.redirect(back,303)}
- const {data:taxpayer}=await supabaseAdmin().from('taxpayers').select('nino').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle();if(!taxpayer?.nino){back.searchParams.set('error','Taxpayer is not available in this accounting workspace or has no NINO');return NextResponse.redirect(back,303)}
+ const db=supabaseAdmin()
+ const [{data:taxpayer,error:taxpayerError},{data:trigger,error:triggerError}]=await Promise.all([
+  db.from('taxpayers').select('nino').eq('id',taxpayerId).eq('firm_id',workspace.firmId).maybeSingle(),
+  db.from('mtd_submission_audit').select('calculation_id,request_summary').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).eq('tax_year',taxYear).eq('event_type','bsas_trigger').eq('status','accepted').eq('calculation_id',calculationId).order('created_at',{ascending:false}).limit(1).maybeSingle(),
+ ])
+ if(taxpayerError||!taxpayer?.nino){back.searchParams.set('error','Taxpayer is not available in this accounting workspace or has no NINO');return NextResponse.redirect(back,303)}
+ if(triggerError||!bsasTriggerMatches(trigger,calculationId,type)){back.searchParams.set('error','Generate a BSAS for this taxpayer and business type before submitting adjustments.');return NextResponse.redirect(back,303)}
  let token:string;try{token=await getValidHmrcAccessToken(taxpayerId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}
  const fraud=buildFraudHeaders(req,form,taxpayerId);if(fraud.missing.length){back.searchParams.set('error',`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`);return NextResponse.redirect(back,303)}
  let payload:any
