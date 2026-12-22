@@ -9,7 +9,7 @@ import { buildFraudHeaders } from '@/lib/hmrc-fraud'
 import { hmrcApiBase } from '@/lib/hmrc'
 import { hmrcAcceptHeader } from '@/lib/hmrc-api-versions'
 import { taxYearHasEnded } from '@/lib/year-end-finalisation'
-import { annualCompatibilityPatch, annualEndpoint, assertSandboxFeature, mergeAnnualCompatibility } from '@/lib/hmrc-compatibility'
+import { annualCompatibilityPatch, annualEndpoint, assertDecember2026Feature, mergeAnnualCompatibility } from '@/lib/hmrc-compatibility'
 import { productionSubmissionBlocker } from '@/lib/hmrc-production'
 
 export async function POST(req: Request) {
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
     if (!taxYearHasEnded(taxYear)) throw new Error('Annual submissions remain locked until the selected tax year has ended.')
     const productionBlocker = productionSubmissionBlocker()
     if (productionBlocker) throw new Error(productionBlocker)
-    assertSandboxFeature('Plant and machinery first year allowance', section?.allowances?.firstYearAllowanceOnPlantAndMachinery !== undefined)
+    assertDecember2026Feature('Plant and machinery first year allowance', section?.allowances?.firstYearAllowanceOnPlantAndMachinery !== undefined)
     if (form.get('annualConfirmed') !== 'yes') throw new Error('Confirm the reviewed annual changes before submitting.')
     const fraud = buildFraudHeaders(req, form, taxpayerId)
     if (fraud.missing.length) throw new Error(`Missing HMRC fraud prevention data: ${fraud.missing.join(', ')}`)

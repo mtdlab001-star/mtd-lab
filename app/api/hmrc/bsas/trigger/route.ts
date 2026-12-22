@@ -43,8 +43,12 @@ export async function POST(req:Request){
   const text=await res.text();let body:any={};try{body=text?JSON.parse(text):{}}catch{body={raw:text}}
   const correlationId=res.headers.get('x-correlationid')||res.headers.get('x-correlation-id')||''
   if(!res.ok){back.searchParams.set('error',body?.message||body?.code||`HMRC ${res.status}`);if(correlationId)back.searchParams.set('correlationId',correlationId);return NextResponse.redirect(back,303)}
+  const calculationId=String(body?.calculationId||'').trim()
+  if(!calculationId){back.searchParams.set('error','HMRC did not return a BSAS calculation ID. No adjustment can be submitted.');return NextResponse.redirect(back,303)}
+  const {error:auditError}=await db.from('mtd_submission_audit').insert({firm_id:workspace.firmId,taxpayer_id:taxpayerId,tax_year:taxYear,event_type:'bsas_trigger',status:'accepted',calculation_id:calculationId,hmrc_correlation_id:correlationId||null,hmrc_status:res.status,request_summary:{businessId,typeOfBusiness,accountingPeriod},response_summary:body,created_at:new Date().toISOString()})
+  if(auditError){console.error('BSAS trigger audit failed',auditError.message);back.searchParams.set('error','Could not securely record the HMRC BSAS calculation ID. No adjustment can be submitted.');return NextResponse.redirect(back,303)}
   back.searchParams.set('bsasTriggered','1');back.searchParams.set('businessId',businessId);back.searchParams.set('businessType',typeOfBusiness)
-  if(body?.calculationId)back.searchParams.set('calculationId',body.calculationId)
+  back.searchParams.set('calculationId',calculationId)
   if(correlationId)back.searchParams.set('correlationId',correlationId)
   return NextResponse.redirect(back,303)
  }catch(e:any){back.searchParams.set('error',e.message||'Could not generate HMRC adjustable summary');return NextResponse.redirect(back,303)}

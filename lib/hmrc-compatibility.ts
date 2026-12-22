@@ -1,4 +1,7 @@
-// Release baseline: HMRC Income Tax MTD changelog, 14 to 16 September 2026.
+// December 2026 production availability does not itself grant this app production access.
+export function december2026FeatureEnabled(environment = process.env.HMRC_ENVIRONMENT) {
+  return environment !== 'production' || process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED === 'true'
+}
 export function validAnnualTaxYear(taxYear: string) {
   const match = /^(20\d{2})-(\d{2})$/.exec(taxYear)
   return Boolean(match && Number(match[1]) >= 2026 && String(Number(match[1]) + 1).slice(-2) === match[2])
@@ -13,8 +16,8 @@ export function compatibilityAmount(value: unknown, label: string): number | und
   return amount
 }
 
-export function assertSandboxFeature(feature: string, supplied: boolean, environment = process.env.HMRC_ENVIRONMENT) {
-  if (supplied && environment === 'production') throw new Error(`${feature} is currently available for HMRC sandbox testing only.`)
+export function assertDecember2026Feature(feature: string, supplied: boolean, environment = process.env.HMRC_ENVIRONMENT) {
+  if (supplied && !december2026FeatureEnabled(environment)) throw new Error(`${feature} requires separate December 2026 production compatibility approval in MTD Lab.`)
 }
 
 export function annualCompatibilityPatch(source: string, taxYear: string, class4: unknown, allowance: unknown) {

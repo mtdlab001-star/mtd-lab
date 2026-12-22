@@ -23,12 +23,13 @@ export async function POST(req:Request){
  if(actingAgentId){const allowed=await agentCan(taxpayerId,actingAgentId,'can_submit_final_declaration');if(!allowed){back.searchParams.set('error','The selected agent is not currently authorised to manage HMRC calculations for this taxpayer.');return NextResponse.redirect(back,303)}}
  if(calculationType==='intent-to-finalise'){
   const period=taxYearPeriod(taxYear)
-  const [{count:businessCount},{data:obligations},{data:reviews}]=await Promise.all([
-   db.from('hmrc_businesses').select('id',{count:'exact',head:true}).eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId),
-   db.from('hmrc_obligations').select('period_start,period_end,status').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).gte('period_start',period.from).lte('period_end',period.to),
+  const [{data:businesses,error:businessError},{data:obligations,error:obligationsError},{data:reviews,error:reviewsError}]=await Promise.all([
+   db.from('hmrc_businesses').select('business_id').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId),
+   db.from('hmrc_obligations').select('business_id,period_start,period_end,status').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).gte('period_start',period.from).lte('period_end',period.to),
    db.from('mtd_year_end_reviews').select('section,status').eq('firm_id',workspace.firmId).eq('taxpayer_id',taxpayerId).eq('tax_year',taxYear),
   ])
-  const readiness=yearEndFinalisationStatus({taxYear,businessCount:businessCount||0,obligations:obligations||[],reviews:reviews||[]})
+  if(businessError||obligationsError||reviewsError){back.searchParams.set('error','Year end readiness could not be verified. Synchronise HMRC and try again.');return NextResponse.redirect(back,303)}
+  const readiness=yearEndFinalisationStatus({taxYear,businessIds:(businesses||[]).map(row=>row.business_id),obligations:obligations||[],reviews:reviews||[]})
   if(!readiness.canFinalise){back.searchParams.set('error',`Intent to finalise is blocked: ${readiness.blockers.join('. ')}.`);return NextResponse.redirect(back,303)}
  }
  let token:string;try{token=await getHmrcAccessTokenForActingCapacity(taxpayerId,actingAgentId)}catch(e:any){back.searchParams.set('error',e.message||'HMRC connection is incomplete');return NextResponse.redirect(back,303)}

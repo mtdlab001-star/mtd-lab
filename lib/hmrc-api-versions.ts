@@ -23,10 +23,14 @@ export function hmrcAcceptHeader(api: HmrcApiName) {
   return `application/vnd.hmrc.${HMRC_API_VERSIONS[api]}+json`
 }
 
+export function hmrcOtherIncomeV3Enabled(environment = process.env.HMRC_ENVIRONMENT) {
+  return process.env.HMRC_OTHER_INCOME_V3_ENABLED === 'true' &&
+    (environment !== 'production' || process.env.HMRC_DEC_2026_PRODUCTION_FEATURES_ENABLED === 'true')
+}
+
 export function hmrcOtherIncomeAcceptHeader(taxYear: string) {
   if (Number(taxYear.slice(0, 4)) >= 2026) {
-    if (process.env.HMRC_ENVIRONMENT === 'production') throw new Error('Other Income v3 is currently sandbox only.')
-    if (process.env.HMRC_OTHER_INCOME_V3_ENABLED !== 'true') throw new Error('Other Income v3 sandbox testing is not enabled.')
+    if (!hmrcOtherIncomeV3Enabled()) throw new Error('Other Income v3 is not enabled; production requires separate MTD Lab compatibility approval.')
     return 'application/vnd.hmrc.3.0+json'
   }
   return hmrcAcceptHeader('otherIncome')
@@ -34,6 +38,6 @@ export function hmrcOtherIncomeAcceptHeader(taxYear: string) {
 
 export function hmrcApiVersionSnapshot() {
   return Object.entries(HMRC_API_VERSIONS).map(([api, version]) => ({ api, version,
-    ...(api === 'otherIncome' ? { sandboxCandidate: '3.0', sandboxCandidateEnabled: process.env.HMRC_ENVIRONMENT !== 'production' && process.env.HMRC_OTHER_INCOME_V3_ENABLED === 'true' } : {}),
+    ...(api === 'otherIncome' ? { taxYear2026Version: '3.0', taxYear2026Enabled: hmrcOtherIncomeV3Enabled() } : {}),
   }))
 }
