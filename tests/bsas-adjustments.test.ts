@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validateBsasAdjustmentForm } from '../lib/bsas-adjustments.ts'
+import { bsasTriggerMatches, validateBsasAdjustmentForm } from '../lib/bsas-adjustments.ts'
 
 test('rejects the deprecated UK property field for 2026-27 onwards', () => {
   const form=new FormData();form.set('residentialFinancialCost','10')
@@ -15,4 +15,13 @@ test('BSAS adjustment amounts accept signed pence but not zero or malformed valu
     form.set('turnover',value)
     assert.match(validateBsasAdjustmentForm(form,'2026-27','self-employment')||'', /non-zero/)
   }
+})
+
+test('adjustments require a recorded HMRC BSAS trigger for the same calculation and type', () => {
+  const evidence={calculation_id:'calculation-1',request_summary:{businessId:'XBIS12345678901',typeOfBusiness:'self-employment'}}
+  assert.equal(bsasTriggerMatches(evidence,'calculation-1','self-employment'),true)
+  assert.equal(bsasTriggerMatches(evidence,'different','self-employment'),false)
+  assert.equal(bsasTriggerMatches(evidence,'calculation-1','uk-property'),false)
+  assert.equal(bsasTriggerMatches(null,'calculation-1','self-employment'),false)
+  assert.equal(bsasTriggerMatches({calculation_id:'calculation-1',request_summary:{typeOfBusiness:'self-employment'}},'calculation-1','self-employment'),false)
 })
